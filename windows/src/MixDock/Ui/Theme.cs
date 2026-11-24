@@ -5,12 +5,25 @@ namespace MixDock.Ui;
 
 internal static class Theme
 {
-    // Near-black OLED base; surfaces step up in small, even increments so hierarchy comes from contrast, not gradients.
-    public static readonly Color Background = Color.FromArgb(11,13,15), Surface = Color.FromArgb(21,24,27),
-        Raised = Color.FromArgb(32,36,40), Edge = Color.FromArgb(48,54,60), Text = Color.FromArgb(236,240,248),
-        Muted = Color.FromArgb(150,162,180), Cyan = Color.FromArgb(70,216,227), Amber = Color.FromArgb(245,166,35),
-        Red = Color.FromArgb(248,104,116), Green = Color.FromArgb(88,206,132), Idle = Color.FromArgb(19,22,25);
-    public static readonly Color Pink = Amber; // compatibility alias
+    // HARP product-family palette (source of truth: harp-tokens.css). Pure black base; surfaces step up in
+    // small, even increments so hierarchy comes from contrast, not gradients. No purple; red = danger only.
+    public static readonly Color Background = Color.FromArgb(0x00, 0x00, 0x00),  // bg
+        Surface = Color.FromArgb(0x15, 0x15, 0x17),                             // s1
+        Raised = Color.FromArgb(0x22, 0x22, 0x26),                              // s2
+        Edge = Color.FromArgb(0x2D, 0x2D, 0x32),                                // s3
+        Text = Color.FromArgb(0xF5, 0xF5, 0xF7),                                // label
+        Muted = Color.FromArgb(0xA3, 0xA3, 0xAB),                               // label2
+        Cyan = Color.FromArgb(0x5E, 0xEA, 0xD4),                                // sense (deck A)
+        Amber = Color.FromArgb(0xF6, 0xAD, 0x55),                               // accent (deck B / primary)
+        Red = Color.FromArgb(0xFF, 0x61, 0x59),                                 // danger
+        Green = Color.FromArgb(0x4A, 0xDE, 0x80),                               // ok
+        Idle = Color.FromArgb(0x0B, 0x0B, 0x0D);                                // chrome
+    public static readonly Color Pink = Amber; // compatibility alias (kept)
+    // Extra HARP tokens used across the shell.
+    public static readonly Color Label3 = Color.FromArgb(0x8B, 0x8B, 0x94), LabelOff = Color.FromArgb(0x5E, 0x5E, 0x66),
+        AccentHi = Color.FromArgb(0xFF, 0xCF, 0x8F), AccentInk = Color.FromArgb(0x1E, 0x14, 0x07),
+        Warn = Color.FromArgb(0xF5, 0xD0, 0x4A), Air = Color.FromArgb(0x8C, 0xCB, 0xFF),
+        S4 = Color.FromArgb(0x38, 0x38, 0x3E), Line = Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF); // hairline: white 8%
     /// <summary>GDI+ throws OutOfMemoryException for zero/negative/NaN rects, pens and sweeps; these helpers skip such draws.</summary>
     public static bool Ok(RectangleF r) => float.IsFinite(r.X) && float.IsFinite(r.Y) && float.IsFinite(r.Width) && float.IsFinite(r.Height) && r.Width >= 1 && r.Height >= 1;
     public static void Arc(Graphics g, Pen p, RectangleF r, float start, float sweep)
@@ -35,7 +48,17 @@ internal static class Theme
     }
     private static string? _lastGuard;
     // Shared type scale in logical points. Console fonts use explicit pixels to avoid double DPI scaling.
-    public const string TextFamily = "Segoe UI", NumericFamily = "Consolas";
+    // Font families: prefer the HARP typeface (Geist / Geist Mono) when installed, else Segoe UI / Consolas,
+    // else the system default. Resolved once against FontFamily.Families and cached.
+    private static string ResolveFamily(string[] preferred, Func<string> fallback)
+    {
+        foreach (var want in preferred)
+            if (FontFamily.Families.Any(f => string.Equals(f.Name, want, StringComparison.OrdinalIgnoreCase)))
+                return want;
+        return fallback();
+    }
+    public static readonly string TextFamily = ResolveFamily(new[] { "Geist", "Segoe UI" }, () => FontFamily.GenericSansSerif.Name);
+    public static readonly string NumericFamily = ResolveFamily(new[] { "Geist Mono", "Consolas" }, () => FontFamily.GenericMonospace.Name);
     private static float TypeSize(float size) => size switch
     {
         <= 7 => 7, <= 8 => 8, <= 9 => 9, <= 11 => 11, <= 14 => 14, _ => size
@@ -109,7 +132,7 @@ public sealed class StudioButton : Button
         if(Width<4||Height<4)return;
         float s=UiMetrics.Scale(this);
         g.SmoothingMode=SmoothingMode.AntiAlias;
-        using var p=Theme.Round(new RectangleF(1,1,Width-3,Height-3),2.5f*s);
+        using var p=Theme.Round(new RectangleF(1,1,Width-3,Height-3),10f*s);
         // Three unambiguous states: idle (dark, hairline), hover (raised, accent edge), active (solid accent, dark text).
         Color fill=Active?Accent:_hover&&Enabled?Theme.Raised:Theme.Idle;
         Color edge=Active?Accent:Focused||_hover?Accent:Theme.Edge;
@@ -121,7 +144,7 @@ public sealed class StudioButton : Button
             using var lb=new SolidBrush(lamp);
             g.FillRectangle(lb,4*s,Height-4*s,Width-8*s,Math.Max(2,2*s));
         }
-        Color text=!Enabled?Theme.Edge:Active?Theme.Background:_hover?Theme.Text:ForeColor;
+        Color text=!Enabled?Theme.Edge:Active?Theme.AccentInk:_hover?Theme.Text:ForeColor;
         TextRenderer.DrawText(g,Text,Font,ClientRectangle,text,
             TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
     }

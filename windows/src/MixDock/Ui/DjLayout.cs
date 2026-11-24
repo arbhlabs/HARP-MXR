@@ -79,7 +79,7 @@ public sealed class JogView : Control
         else g.DrawEllipse(pen, x, y, side, side);
         using var font = new Font(Theme.NumericFamily, side * .21f, FontStyle.Bold, GraphicsUnit.Pixel);
         TextRenderer.DrawText(g, bpm > 0 ? bpm.ToString("0.0") : "—", font, new Rectangle(0, Height / 2 - (int)(side * .2), Width, (int)(side * .35)), Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        using var small = new Font("Segoe UI", Math.Max(9f * UiMetrics.Scale(this), side * .085f), FontStyle.Bold, GraphicsUnit.Pixel);
+        using var small = new Font(Theme.TextFamily, Math.Max(9f * UiMetrics.Scale(this), side * .085f), FontStyle.Bold, GraphicsUnit.Pixel);
         string key = KeyText?.Invoke() ?? "";
         TextRenderer.DrawText(g, key.Length > 0 ? $"BPM · {key}" : "BPM", small, new Rectangle(0, Height / 2 + (int)(side * .13), Width, (int)(side * .2)), Theme.Muted, TextFormatFlags.HorizontalCenter);
     }
@@ -125,7 +125,7 @@ public sealed class SignalBar : Control
         if (Width < 30 || Height < 3) return;
         _meter.Update(Read?.Invoke() ?? 0, Environment.TickCount64);
         float value = _meter.Level;
-        for(int i=0;i<30;i++){float f=(i+1)/30f;using var b=new SolidBrush(f<=value?(f>.95?Theme.Red:f>.8?Theme.Amber:Color.FromArgb(78,199,126)):_meter.IsHeldSegment(i,30)?Theme.Text:Theme.Raised);e.Graphics.FillRectangle(b,i*Width/30f,Height*.3f,Math.Max(1,Width/30f-1),Height*.4f);}
+        for(int i=0;i<30;i++){float f=(i+1)/30f;using var b=new SolidBrush(f<=value?(f>.95?Theme.Red:f>.8?Theme.Amber:Theme.Green):_meter.IsHeldSegment(i,30)?Theme.Text:Theme.Raised);e.Graphics.FillRectangle(b,i*Width/30f,Height*.3f,Math.Max(1,Width/30f-1),Height*.4f);}
     }
 }
 
@@ -155,7 +155,7 @@ public sealed class StatusChips : Control
         for (int i = 0; i < _last.Length; i++)
         {
             float w = need[i] + spare; var r = new RectangleF(x, 1, w, Height - 2); x += w + gap;
-            using var path = Theme.Round(r, 2.5f * s);
+            using var path = Theme.Round(r, r.Height / 2f);
             using var bg = new SolidBrush(Theme.Idle); g.FillPath(bg, path);
             using var edge = new Pen(Color.FromArgb(110, _last[i].Color)); g.DrawPath(edge, path);
             float d = 7 * s; using var dot = new SolidBrush(_last[i].Color);

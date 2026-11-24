@@ -18,9 +18,9 @@ public interface IDeckView
 public sealed class DeckPanel:SurfacePanel,IDeckView
 {
     public readonly AppPicker Sources=new();
-    public readonly Knob High=new(){Caption="HIGH",Accent=Color.FromArgb(114,176,255),AccessibleName="High EQ"},
-        Mid=new(){Caption="MID",Accent=Color.FromArgb(118,214,166),AccessibleName="Mid EQ"},
-        Low=new(){Caption="LOW",Accent=Color.FromArgb(238,188,108),AccessibleName="Low EQ"},
+    public readonly Knob High=new(){Caption="HIGH",Accent=Theme.Air,AccessibleName="High EQ"},
+        Mid=new(){Caption="MID",Accent=Theme.Green,AccessibleName="Mid EQ"},
+        Low=new(){Caption="LOW",Accent=Theme.Amber,AccessibleName="Low EQ"},
         Filter=new(){Caption="FILTER",AccessibleName="Filter, low-pass to high-pass"};
     public readonly Fader Trim=new(){Vertical=true,AccessibleName="Deck trim",ResetValue=85};
     public readonly StudioButton HighKill=new(){Text="KILL",AccessibleName="Kill high frequencies"},

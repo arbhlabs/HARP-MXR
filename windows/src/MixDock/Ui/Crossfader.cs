@@ -29,14 +29,14 @@ public class Fader : Control
         PointF P(float v)=>Vertical?new(axis,v):new(v,axis);
         for(int i=0;i<=10;i++){float pos=start+(end-start)*i/10;using var p=new Pen(i==5?Theme.Muted:Theme.Edge,s);
             if(Vertical)g.DrawLine(p,axis-16*s,pos,axis+16*s,pos);else g.DrawLine(p,pos,axis-12*s,pos,axis+12*s);}
-        using(var p=new Pen(Color.FromArgb(9,12,18),8*s){StartCap=LineCap.Round,EndCap=LineCap.Round})g.DrawLine(p,P(start),P(end));
+        using(var p=new Pen(Theme.Idle,8*s){StartCap=LineCap.Round,EndCap=LineCap.Round})g.DrawLine(p,P(start),P(end));
         float at=start+(end-start)*(Vertical?100-Value:Value)/100;
         if(Blend){using var a=new Pen(Color.FromArgb(110,Theme.Cyan),3*s);using var b=new Pen(Color.FromArgb(110,Theme.Amber),3*s);g.DrawLine(a,P(start),P(at));g.DrawLine(b,P(at),P(end));}
         else{using var p=new Pen(Accent,3*s);g.DrawLine(p,P(Vertical?end:start),P(at));}
         float thumbHalf=Math.Min(16*s,Height/2f-2);
         var thumb=Vertical?new RectangleF(axis-21*s,at-10*s,42*s,20*s):new RectangleF(at-9*s,axis-thumbHalf,18*s,2*thumbHalf);
         if(!Theme.Ok(thumb))return;using var path=Theme.Round(thumb,4*s);using var fill=new SolidBrush(Theme.Raised);
-        g.FillPath(fill,path);using var edge=new Pen(_hover||Focused?Accent:Color.FromArgb(115,126,145),s);g.DrawPath(edge,path);
+        g.FillPath(fill,path);using var edge=new Pen(_hover||Focused?Accent:Theme.Label3,s);g.DrawPath(edge,path);
         using var line=new Pen(Theme.Text,2*s);
         if(Vertical)g.DrawLine(line,axis-12*s,at,axis+12*s,at);else g.DrawLine(line,at,axis-thumbHalf+3,at,axis+thumbHalf-3);
     }

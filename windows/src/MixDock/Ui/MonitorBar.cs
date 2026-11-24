@@ -50,10 +50,10 @@ public sealed class MonitorBar : Panel
             Theme.TextAt(g, bpm, new Rectangle(left, D(4), D(84), D(26)), 15, Theme.Text, true);
             Theme.TextAt(g, IsFile ? TimeText : (Nudge == 0 ? "BPM" : $"BPM {Nudge:+0.0;-0.0}%"), new Rectangle(left, D(28), D(84), D(14)), 7, Theme.Muted);
             int cx = left + D(86), cy = D(24);
-            using (var b = new SolidBrush(Beating ? _accent : Color.FromArgb(48, 56, 72))) Theme.Ellipse(g, b, new RectangleF(cx, cy - D(7), D(14), D(14)));
+            using (var b = new SolidBrush(Beating ? _accent : Theme.S4)) Theme.Ellipse(g, b, new RectangleF(cx, cy - D(7), D(14), D(14)));
             // beat phase bar along the bottom: the marker travels from one beat to the next
             int bx = D(12), bw = Width - D(24), by = Height - D(11);
-            using (var track = new Pen(Color.FromArgb(48, 56, 72), D(4))) { track.StartCap = track.EndCap = LineCap.Round; g.DrawLine(track, bx, by, bx + bw, by); }
+            using (var track = new Pen(Theme.S4, D(4))) { track.StartCap = track.EndCap = LineCap.Round; g.DrawLine(track, bx, by, bx + bw, by); }
             if (IsFile)
             {
                 using var pr = new Pen(_accent, D(4)) { StartCap = LineCap.Round, EndCap = LineCap.Round }; g.DrawLine(pr, bx, by, bx + (float)(bw * Frac), by);

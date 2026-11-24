@@ -31,7 +31,7 @@ public sealed partial class MainForm : Form
     private readonly Label _message, _padStatus, _masterValue;
     private readonly CheckBox _padEnabled;
     private readonly StudioButton _panic, _padButton, _midiButton;
-    private readonly LevelMeter _masterMeter = new() { Available = false, Accent = Color.FromArgb(125, 226, 190) };
+    private readonly LevelMeter _masterMeter = new() { Available = false, Accent = Theme.Green };
     private readonly System.Windows.Forms.Timer _meterTimer = new() { Interval = 33 };
     private readonly SemaphoreSlim _audioChanges = new(1, 1);
     private GlobalHotkeys? _hotkeys;
@@ -87,7 +87,7 @@ public sealed partial class MainForm : Form
         var masterTitle = MakeLabel("MASTER", 0, 0, 11, Theme.Text, true);
         var masterHint = MakeLabel("OUTPUT LEVEL", 0, 0, 8, Theme.Muted);
         var meterHint = MakeLabel("Meter awaiting engine", 0, 0, 8, Theme.Muted);
-        _master = new Fader { Vertical = true, Value = _config.Master, ResetValue = 88, Accent = Color.FromArgb(125, 226, 190), AccessibleName = "Master volume" };
+        _master = new Fader { Vertical = true, Value = _config.Master, ResetValue = 88, Accent = Theme.Green, AccessibleName = "Master volume" };
         _masterValue = MakeLabel($"{_master.Value}%", 0, 0, 14, Theme.Text, true);
         _cross = new Crossfader { Value = _config.Crossfader };
         var blendTitle = MakeLabel("CROSSFADER", 0, 0, 8.5f, Theme.Muted, true);
@@ -525,7 +525,7 @@ public sealed partial class MainForm : Form
     private void SetMessage(string text, bool error = false)
     {
         _message.Text = text;
-        _message.ForeColor = error ? Color.FromArgb(246, 125, 133) : Color.FromArgb(131, 181, 185);
+        _message.ForeColor = error ? Theme.Red : Theme.Text;
     }
     private static Label MakeLabel(string text, int x, int y, float font, Color color, bool bold = false)
         => new() { Text = text, Location = new Point(x, y), AutoSize = true, ForeColor = color,

@@ -233,7 +233,7 @@ public sealed partial class BindingsForm : Form
         {
             var key = (size, bold);
             if (!_fonts.TryGetValue(key, out var font))
-                _fonts[key] = font = new Font("Segoe UI", Math.Max(8, size * scale), bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+                _fonts[key] = font = new Font(Theme.TextFamily, Math.Max(8, size * scale), bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
             if (c.Font != font) c.Font = font;
             if (c is ComboBox combo) combo.ItemHeight = font.Height + Math.Max(2, (int)(3 * scale));
             c.SetBounds(x + (int)(r.X * scale), y + (int)(r.Y * scale), (int)(r.Width * scale), (int)(r.Height * scale));

@@ -21,7 +21,7 @@ public sealed class AppPicker:ComboBox
     {
         if(e.Bounds.Width<1)return;
         bool selected=(e.State&DrawItemState.Selected)!=0;
-        using var bg=new SolidBrush(selected?Color.FromArgb(49,57,73):Theme.Raised);e.Graphics.FillRectangle(bg,e.Bounds);
+        using var bg=new SolidBrush(selected?Theme.S4:Theme.Raised);e.Graphics.FillRectangle(bg,e.Bounds);
         var app=e.Index>=0?Items[e.Index] as MixDock.Platform.AudioApp:null;
         float s=UiMetrics.Scale(this);bool compact=e.Bounds.Height<36*s;int iconSize=Math.Max(8,Math.Min((int)(28*s),e.Bounds.Height-(int)(6*s))),pad=(int)((compact?7:12)*s);
         var iconRect=new Rectangle(e.Bounds.Left+pad,e.Bounds.Top+(e.Bounds.Height-iconSize)/2,iconSize,iconSize);

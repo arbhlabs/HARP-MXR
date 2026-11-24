@@ -78,7 +78,7 @@ public sealed class FxHud : Control
         var bar = new RectangleF(D(12), D(58), Width - D(24), D(7));
         if (Theme.Ok(bar))
         {
-            using (var path = Theme.Round(bar, 3.5f * s)) { using var b = new SolidBrush(Color.FromArgb(39, 45, 57)); g.FillPath(b, path); }
+            using (var path = Theme.Round(bar, 3.5f * s)) { using var b = new SolidBrush(Theme.Edge); g.FillPath(b, path); }
             var lit = new RectangleF(bar.X, bar.Y, (float)(bar.Width * _amount), bar.Height);
             if (Theme.Ok(lit)) { using var path = Theme.Round(lit, 3.5f * s); using var b = new SolidBrush(_accent); g.FillPath(b, path); }
         }

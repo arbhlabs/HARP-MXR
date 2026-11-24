@@ -24,7 +24,7 @@ public sealed class PadGridState
 /// </summary>
 public sealed class PadGridView : Control
 {
-    public static readonly Color SampleColor = Theme.Cyan, OneShotColor = Color.FromArgb(242, 191, 100), ChordColor = Color.FromArgb(125, 226, 190), DrumColor = Color.FromArgb(200, 222, 255);
+    public static readonly Color SampleColor = Theme.Cyan, OneShotColor = Theme.Amber, ChordColor = Theme.Green, DrumColor = Theme.Air;
     public static Color ModeColor(BankMode m) => m switch { BankMode.Sample => SampleColor, BankMode.OneShot => OneShotColor, BankMode.Chord => ChordColor, _ => DrumColor };
     private static readonly string[] Columns = { "A", "B", "X", "Y" };
     private PadGridState _s = new();
@@ -121,7 +121,7 @@ public sealed class PadGridView : Control
         var foot1 = new Rectangle(pad, (int)(fy + D(_compact ? 12 : 16)), Width - pad * 2, D(_compact ? 13 : 20));
         Theme.TextAt(g, string.IsNullOrEmpty(s.ChordText) ? s.KeyText : $"{s.KeyText}   ·   {s.ChordText}", foot1, _compact ? 7f : 10f, s.Modes[s.Bank] == BankMode.Chord ? ChordColor : Theme.Muted, s.Modes[s.Bank] == BankMode.Chord);
         if (!_compact)
-            Theme.TextAt(g, s.MidiText, new Rectangle(pad, foot1.Bottom, Width - pad * 2, D(18)), 8.5f, s.MidiText.Contains("no virtual port") ? Theme.Muted : Color.FromArgb(131, 181, 185));
+            Theme.TextAt(g, s.MidiText, new Rectangle(pad, foot1.Bottom, Width - pad * 2, D(18)), 8.5f, s.MidiText.Contains("no virtual port") ? Theme.Muted : Theme.Text);
         else if (Height > D(150))
             Theme.TextAt(g, s.MidiText, new Rectangle(pad, foot1.Bottom - D(1), Width - pad * 2, D(12)), 6.5f, Theme.Muted);
     }

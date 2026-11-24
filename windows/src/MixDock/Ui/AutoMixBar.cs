@@ -129,7 +129,7 @@ public sealed class AutoMixBar : Panel
         Font f;
         while (true)
         {
-            f = new Font("Segoe UI", Math.Max(7, px), FontStyle.Bold, GraphicsUnit.Pixel);
+            f = new Font(Theme.TextFamily, Math.Max(7, px), FontStyle.Bold, GraphicsUnit.Pixel);
             var size = TextRenderer.MeasureText(b.Text, f, Size.Empty, TextFormatFlags.SingleLine);
             if (size.Width <= b.Width - 2 && size.Height <= b.Height || px <= Math.Max(7, minPx * S * .6f)) break;
             f.Dispose(); px -= .5f;
@@ -144,7 +144,7 @@ public sealed class AutoMixBar : Panel
     {
         int key = (int)Math.Round(Math.Max(7, px) * 2);
         if (!ButtonFonts.TryGetValue(key, out var f) || !Usable(f))
-            ButtonFonts[key] = f = new Font("Segoe UI", key / 2f, FontStyle.Bold, GraphicsUnit.Pixel);
+            ButtonFonts[key] = f = new Font(Theme.TextFamily, key / 2f, FontStyle.Bold, GraphicsUnit.Pixel);
         return f;
     }
     private static bool Usable(Font f) { try { return f.GetHeight() > 0; } catch (ArgumentException) { return false; } }
@@ -169,7 +169,7 @@ public sealed class AutoMixBar : Panel
         if (card.Next.Length > 0 && left + D(4) + Measure(card.Next, 9.5f, true) > LaneRect.Width) bad.Add(card.Next);
         foreach (var b in new[] { _toggle, _now, _skip, _mode })
         {
-            using var f = new Font("Segoe UI", Math.Max(7, _fontPx.GetValueOrDefault(b, 12 * S)), FontStyle.Bold, GraphicsUnit.Pixel);
+            using var f = new Font(Theme.TextFamily, Math.Max(7, _fontPx.GetValueOrDefault(b, 12 * S)), FontStyle.Bold, GraphicsUnit.Pixel);
             if (TextRenderer.MeasureText(b.Text, f, Size.Empty, TextFormatFlags.SingleLine).Width > b.Width) bad.Add(b.Text);
         }
         return bad;
@@ -178,7 +178,7 @@ public sealed class AutoMixBar : Panel
     private int Measure(string text, float logicalPx, bool bold)
     {
         if (string.IsNullOrEmpty(text)) return 0;
-        using var f = new Font("Segoe UI", Math.Max(7, logicalPx * S), bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+        using var f = new Font(Theme.TextFamily, Math.Max(7, logicalPx * S), bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
         return TextRenderer.MeasureText(text, f, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width;
     }
     private int CountWidth(AutoMixCard c) => c.Count.Length == 0 ? 0 : Measure(c.Count, 13, true) + D(8);
@@ -193,7 +193,7 @@ public sealed class AutoMixBar : Panel
         Size size;
         while (true)
         {
-            f = new Font("Segoe UI", Math.Max(7, px * S), bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+            f = new Font(Theme.TextFamily, Math.Max(7, px * S), bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
             size = TextRenderer.MeasureText(g, text, f, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             if (size.Width <= r.Width && size.Height <= r.Height + 2 || px <= minPx) break;
             f.Dispose(); px -= .5f;

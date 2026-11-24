@@ -28,7 +28,7 @@ public sealed class WaveformStrip : Control
     private static readonly int[] Band = { Argb(247, 159, 67), Argb(60, 193, 187), Argb(227, 245, 248) };
     private static readonly int[] BandPast = { Argb(156, 98, 51), Argb(44, 119, 119), Argb(145, 163, 168) };
     private static readonly int Bg = Argb(16, 19, 22), Ahead = Argb(28, 36, 40), Center = Argb(55, 68, 73);
-    private static readonly Color CueColor = Color.FromArgb(255, 150, 30), LoopColor = Color.FromArgb(96, 204, 132);
+    private static readonly Color CueColor = Theme.Amber, LoopColor = Theme.Green;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 16 };
     private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
     private readonly Lane[] _lanes = { new("A", Theme.Cyan), new("B", Theme.Amber) };
@@ -125,7 +125,7 @@ public sealed class WaveformStrip : Control
     // entire back buffer when crossing into GDI, which dominates wide-screen paint cost.
     private void WaveText(Graphics g, string text, Rectangle bounds, float points, Color color, bool bold = false, bool center = false)
     {
-        using var font = new Font("Segoe UI", points * (96f / 72f) * UiMetrics.Scale(this), bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+        using var font = new Font(Theme.TextFamily, points * (96f / 72f) * UiMetrics.Scale(this), bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
         using var brush = new SolidBrush(color);
         using var format = new StringFormat { Alignment = center ? StringAlignment.Center : StringAlignment.Near,
             LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
@@ -235,7 +235,7 @@ public sealed class WaveformStrip : Control
         int tickHeight = Math.Max(2, (int)Math.Round(5 * s));
         long firstColumn = Math.Max(1, (long)Math.Ceiling(head * WaveformAnalyzer.ColumnsPerSecond));
         long lastColumn = (long)Math.Ceiling(Math.Min(tR, availableTo) * WaveformAnalyzer.ColumnsPerSecond);
-        using var attack = new SolidBrush(Color.FromArgb(204, 221, 226));
+        using var attack = new SolidBrush(Theme.Text);
         bool havePrevious = TryColumn(inp, firstColumn - 1, out var previous);
         int lastTick = int.MinValue / 2;
         for (long i = firstColumn; i < lastColumn; i++)
@@ -328,7 +328,7 @@ public sealed class WaveformStrip : Control
     {
         var r = l.OverviewRect; if (r.Width < 4 || r.Height < 4) return;
         var inp = l.In;
-        using (var bg = new SolidBrush(Color.FromArgb(17, 19, 26))) g.FillRectangle(bg, r);
+        using (var bg = new SolidBrush(Theme.Surface)) g.FillRectangle(bg, r);
         if (inp.Track is { } tr && tr.Columns.Length > 0)
         {
             if (!ReferenceEquals(l.OverviewOf, tr) || l.OverviewW != r.Width || l.Overview?.Height != r.Height || l.OverviewGrid != inp.Grid)
@@ -361,7 +361,7 @@ public sealed class WaveformStrip : Control
             g.DrawImageUnscaled(l.Overview!, r.Location);
             double dur = Math.Max(0.001, tr.DurationSec);
             float X(double t) => r.X + (float)(Math.Clamp(t / dur, 0, 1) * (r.Width - 1));
-            using (var played = new SolidBrush(Color.FromArgb(120, 14, 16, 22))) g.FillRectangle(played, r.X, r.Y, X(l.Head) - r.X, r.Height);
+            using (var played = new SolidBrush(Color.FromArgb(120, Theme.Idle))) g.FillRectangle(played, r.X, r.Y, X(l.Head) - r.X, r.Height);
             if (inp.LoopStartSec is double ls && inp.LoopEndSec is double le && le > ls)
             { using var fill = new SolidBrush(Color.FromArgb(90, LoopColor)); g.FillRectangle(fill, X(ls), r.Y, Math.Max(2, X(le) - X(ls)), r.Height); }
             if (inp.CueSec is double cue) { using var b = new SolidBrush(CueColor); float x = X(cue); g.FillPolygon(b, [new PointF(x - 4 * s, r.Y), new PointF(x + 4 * s, r.Y), new PointF(x, r.Y + 6 * s)]); }

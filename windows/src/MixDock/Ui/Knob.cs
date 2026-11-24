@@ -32,9 +32,9 @@ public sealed class Knob : Control
             if(float.IsFinite(delta)&&Math.Abs(delta)>.01)Theme.Arc(g,p,ring,Bipolar?Math.Min(270,270+delta):135,Math.Abs(delta));
         using(var p=new Pen(Theme.Muted,s))g.DrawLine(p,cx,cy-r-6*s,cx,cy-r-3*s);
         var body=new RectangleF(cx-19*s,cy-19*s,38*s,38*s);
-        using(var b=new SolidBrush(Color.FromArgb(8,10,16)))Theme.Ellipse(g,b,new RectangleF(body.X,body.Y+3*s,body.Width,body.Height));
+        using(var b=new SolidBrush(Theme.Idle))Theme.Ellipse(g,b,new RectangleF(body.X,body.Y+3*s,body.Width,body.Height));
         using(var b=new SolidBrush(Theme.Raised))g.FillEllipse(b,body);
-        using(var p=new Pen(_hover||Focused?Accent:Color.FromArgb(75,82,100),s))Theme.Ellipse(g,p,body);
+        using(var p=new Pen(_hover||Focused?Accent:Theme.LabelOff,s))Theme.Ellipse(g,p,body);
         double angle=(135+_precise*2.7)*Math.PI/180;
         using(var p=new Pen(Theme.Text,2.5f*s){StartCap=LineCap.Round,EndCap=LineCap.Round})
             g.DrawLine(p,cx+(float)Math.Cos(angle)*10*s,cy+(float)Math.Sin(angle)*10*s,cx+(float)Math.Cos(angle)*16*s,cy+(float)Math.Sin(angle)*16*s);

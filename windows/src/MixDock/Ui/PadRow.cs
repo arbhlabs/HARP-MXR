@@ -59,7 +59,7 @@ public sealed class PadRow : Control
             var r = Cell(i); if (!Theme.Ok(r)) continue;
             bool on = _playing == i, flash = _capturePad == i && Environment.TickCount64 - _captureFlashAt < 450;
             using var path = Theme.Round(r, 6 * s);
-            using (var b = new SolidBrush(on ? Color.FromArgb(70, _accent) : Color.FromArgb(26, 30, 40))) g.FillPath(b, path);
+            using (var b = new SolidBrush(on ? Color.FromArgb(70, _accent) : Theme.Raised)) g.FillPath(b, path);
             using (var p = new Pen(on || flash ? _accent : _has[i] ? Color.FromArgb(120, _accent) : Theme.Edge, on || flash ? 2 : 1)) g.DrawPath(p, path);
             Theme.TextAt(g, Labels[i], new Rectangle((int)r.X + (int)(7 * s), (int)r.Y, (int)(20 * s), (int)r.Height), 11, on ? Theme.Text : _has[i] ? _accent : Theme.Muted, true);
             // level LEDs (5 segments) on the right, stored-beat dot above them
@@ -69,8 +69,8 @@ public sealed class PadRow : Control
             {
                 var seg = new RectangleF(lx, r.Bottom - 5 * s - (k + 1) * segH + 1.5f * s, 6 * s, Math.Max(1, segH - 3 * s));
                 if (!Theme.Ok(seg)) continue;
-                Color c = k >= segs - 1 ? Theme.Red : k >= segs - 2 ? Color.FromArgb(242, 191, 100) : _accent;
-                using var b = new SolidBrush(k < lit && _playing == i ? c : Color.FromArgb(39, 45, 57));
+                Color c = k >= segs - 1 ? Theme.Red : k >= segs - 2 ? Theme.Warn : _accent;
+                using var b = new SolidBrush(k < lit && _playing == i ? c : Theme.Edge);
                 g.FillRectangle(b, seg);
             }
             if (_has[i]) { using var b = new SolidBrush(_accent); Theme.Ellipse(g, b, new RectangleF(r.X + r.Width * .5f - 3 * s, r.Y + 6 * s, 6 * s, 6 * s)); }
