@@ -29,7 +29,7 @@ public sealed class FfmpegTrackReader : ITrackReader
     public static FfmpegTrackReader Open(string path)
     {
         string name = System.IO.Path.GetFileName(path);
-        var r = Tool.Run(Ffprobe, ProbeArgs(path), 8000);
+        var r = Tool.Run(Ffprobe, ProbeArgs(path), 30000);
         if (r.Exit == -2) throw new TrackOpenException(TrackProblem.Unsupported, $"Can't play {name}: ffmpeg is not installed on this computer", new InvalidOperationException(r.Err));
         if (!r.Ok) throw new TrackOpenException(TrackProblem.Damaged, $"Can't play {name}: the file is damaged or not audio", new InvalidDataException(r.Err));
         var dur = ParseDuration(r.Out);

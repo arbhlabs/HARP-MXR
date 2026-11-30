@@ -143,17 +143,17 @@ namespace MixDock.Compat.Host
             lock (_dl) { AddDirty(r); wake = !_hasDirty; _hasDirty = true; }
             if (wake && !UiThread.IsUiThread) UiThread.WakeUp();
         }
-        /// <summary>Dirty rectangles: nearby or overlapping ones merge, distant ones stay apart (cost is per area painted); more than 6 collapse to their union.</summary>
+        /// <summary>Dirty rectangles: nearby or overlapping ones merge, distant ones stay apart (cost is per area painted); more than 40 collapse to their union (a meter, a jog wheel and a label in three corners must not repaint the whole window).</summary>
         private void AddDirty(Rectangle r)
         {
             for (int i = 0; i < _rects.Count; i++)
             {
                 var o = _rects[i]; var u = Rectangle.Union(o, r);
                 long ua = (long)u.Width * u.Height, sum = (long)o.Width * o.Height + (long)r.Width * r.Height;
-                if (o.IntersectsWith(r) || ua <= sum * 3 / 2) { r = u; _rects.RemoveAt(i); i = -1; }
+                if (ua <= sum * 5 / 4) { r = u; _rects.RemoveAt(i); i = -1; }
             }
             _rects.Add(r);
-            if (_rects.Count > 6) { var u = _rects[0]; for (int i = 1; i < _rects.Count; i++) u = Rectangle.Union(u, _rects[i]); _rects.Clear(); _rects.Add(u); }
+            if (_rects.Count > 40) { var u = _rects[0]; for (int i = 1; i < _rects.Count; i++) u = Rectangle.Union(u, _rects[i]); _rects.Clear(); _rects.Add(u); }
         }
         private bool TakeDirty(List<Rectangle> into) { lock (_dl) { into.Clear(); into.AddRange(_rects); _rects.Clear(); bool h = _hasDirty; _hasDirty = false; return h; } }
         public void PaintNow() { if (Host == null) { TakeDirty(_frame); return; } PaintFrame(); }

@@ -32,7 +32,7 @@ trap cleanup EXIT; trap 'exit 1' TERM INT HUP
 # --- 1. private compositor: one 1920x1080 output, same window rules as the live session
 sed 's/HDMI-A-1/HEADLESS-1/g' "$HOME/.config/labwc/rc.xml" > "$T/labwc/rc.xml"
 ls $XDG_RUNTIME_DIR/wayland-* 2>/dev/null > "$T/before"
-WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman setsid nice -n 10 labwc -C "$T/labwc" > "$T/labwc.log" 2>&1 &
+WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=${E2E_RENDERER:-pixman} setsid nice -n 10 labwc -C "$T/labwc" > "$T/labwc.log" 2>&1 &
 echo $! > "$T/labwc.pid"
 for i in $(seq 80); do sleep 0.25; W=$(ls $XDG_RUNTIME_DIR/wayland-* | grep -v lock | grep -vxF -f "$T/before" | head -1); [ -n "$W" ] && break; done
 [ -n "$W" ] || { fail "headless compositor"; exit 1; }
@@ -59,7 +59,7 @@ while True:
 ffmpeg -v error -y -f lavfi -i "sine=frequency=330:duration=40" -ac 2 -ar 44100 "$T/track.flac" && ffmpeg -v error -y -f lavfi -i "sine=frequency=550:duration=40" -ac 2 -ar 44100 -b:a 192k "$T/track.mp3"
 
 # --- 3. the app, native Wayland, right half of the output
-run() { WAYLAND_DISPLAY=$W SDL_VIDEODRIVER=wayland XDG_CONFIG_HOME=$T/cfg XDG_DATA_HOME=$T/data HARP_MXR_NODE_PREFIX=$PFX HARP_MXR_OUTPUT=mxre2e_null "$@"; }
+run() { WAYLAND_DISPLAY=$W SDL_VIDEODRIVER=wayland XDG_CONFIG_HOME=$T/cfg XDG_DATA_HOME=$T/data HARP_MXR_NODE_PREFIX=$PFX HARP_MXR_OUTPUT=mxre2e_null HARP_MXR_UISTATS=1 "$@"; }
 run setsid nice -n 10 "$MXR" > "$T/app.log" 2>&1 &
 echo $! > "$T/app.pid"
 for i in $(seq 60); do sleep 0.5; WAYLAND_DISPLAY=$W wlrctl toplevel find app_id:com.arbhlabs.harpmxr 2>/dev/null && break; done
@@ -94,13 +94,14 @@ l=[(n.get(o['info']['output-node-id']),n.get(o['info']['input-node-id'])) for o 
 ok=any(a=='mxrtone_one' and b=='${PFX}_deck_a' for a,b in l) and any(a=='mxrtone_two' and b=='${PFX}_deck_b' for a,b in l) and not any(str(a).startswith('mxrtone') and b=='mxre2e_null' for a,b in l) and any(a=='${PFX}_out' and b=='mxre2e_null' for a,b in l)
 sys.exit(0 if ok else 1)" && pass "streams re-routed through the decks, mix goes to the chosen output only" || fail "routing links"
 WAYLAND_DISPLAY=$W grim -o HEADLESS-1 "$EV/03-two-live-decks.png"
+top -H -b -d 8 -n 2 -p $APID | awk '/^top/{n++} n==2' | sed -n 7,16p > "$EV/threads-mixing.txt"
 MIX_CPU=$(cpu 20); MIX_RSS=$(sample | cut -d' ' -f1)
 echo "mixing two live decks: rss ${MIX_RSS} MB, cpu ${MIX_CPU} % of one core" | tee -a "$EV/e2e.txt"
 [ "$MIX_RSS" -lt 400 ] && pass "RSS under 400 MB while mixing ($MIX_RSS MB)" || fail "RSS $MIX_RSS MB"
 
 # --- 5. controller: virtual Xbox pad; crossfader, focus deck and FX must respond
 C0=$(ctl status | jq1 crossfader)
-sudo -n python3 "$HERE/vpad.py" "wait 1; tap rb; wait 0.6; axis ly -1; wait 1.2; axis ly 0; wait 0.4; axis rx 0.9; wait 1.0" > "$T/vpad.log" 2>&1 &
+sudo -n python3 "$HERE/vpad.py" "wait 1; tap rb; wait 0.6; axis ly -1; wait 1.2; axis ly 0; wait 0.4; axis rx 0.9; wait 4.0" > "$T/vpad.log" 2>&1 &
 VP=$!; sleep 4.2; S1=$(ctl status); sleep 2.2; S2=$(ctl status); wait $VP
 echo "$S1" > "$EV/status-pad-mid.json"; echo "$S2" > "$EV/status-pad-fx.json"
 [ "$(echo "$S1" | jq1 controller.connected)" != "0" ] && [ -n "$(echo "$S1" | jq1 controller.connected)" ] && pass "virtual Xbox pad detected" || fail "pad not detected"

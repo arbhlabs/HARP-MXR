@@ -281,7 +281,7 @@ public sealed partial class MainForm
             var s = Source(d); var r = Reader(d); var live = s.Live;
             string kind = s.IsFile ? "file" : s.ActivePid is > 0 ? "live" : "none";
             bool paused = kind != "none" && DeckIsPaused(d);
-            decks.Add(D(("deck", DeckLetter(d)), ("kind", kind), ("source", kind == "file" ? s.FileName : Panel(d).SelectedApp?.Name), ("file", s.FilePath),
+            decks.Add(D(("deck", DeckLetter(d)), ("kind", kind), ("source", kind == "file" ? s.FileName : (Panel(d).SelectedApp?.Name ?? (string.IsNullOrEmpty(live?.Label) ? null : live!.Label))), ("file", s.FilePath),
                 ("level", Math.Round(d == 0 ? _engine.A.Peak : _engine.B.Peak, 4)),
                 ("paused", paused), ("playing", kind != "none" && !paused && !(s.IsFile && s.Ended)), ("muted", Panel(d).Muted),
                 ("position_s", s.IsFile ? Math.Round(s.Position.TotalSeconds, 2) : null), ("duration_s", s.IsFile ? Math.Round(s.Duration.TotalSeconds, 2) : null),
@@ -289,6 +289,9 @@ public sealed partial class MainForm
                 ("buffered_ms", r.BufferedMs), ("underruns", r.Underruns), ("overruns", r.Overruns), ("discontinuities", s.Discontinuities), ("captured_kb", s.TotalBytes / 1024)));
         }
         double fxAmount = Math.Max(Fx(0).State.Amount, Fx(1).State.Amount);
+        // stick / pad FX run through the FX rig, not the classic single-effect slot: report whichever is louder
+        string fxLead = "";
+        foreach (var st in _rig.Sticks.Values) if (st.Active && st.Amount > fxAmount) { fxAmount = st.Amount; fxLead = FxCatalog.Name(st.LeadFx); }
         var pads = new List<object>();
         for (int sl = 0; sl < 4; sl++) if (SdlPads.NameOf(sl).Length > 0) pads.Add(D(("slot", sl), ("name", SdlPads.NameOf(sl)), ("id", SdlPads.Identity(sl))));
         int mixerSlot = Gamepad.Slot, fxSlot = Gamepad.SlotOf(PadRole.FxPad);
@@ -297,7 +300,7 @@ public sealed partial class MainForm
         return D(("version", VersionText()), ("pid", Environment.ProcessId), ("uptime_s", (long)Uptime.Elapsed.TotalSeconds),
             ("decks", decks), ("crossfader", Math.Round(_engine.Mixer.Crossfader, 4)), ("master", Math.Round(_engine.Mixer.Master, 3)), ("mute", _engine.Mixer.Mute),
             ("focus", DeckLetter(_focus).ToUpperInvariant()),
-            ("fx", D(("effect", _fx.ToString()), ("active", fxAmount > 0.001 ? _fx.ToString() : ""), ("amount", Math.Round(fxAmount, 3)), ("freeze", _fxFreeze))),
+            ("fx", D(("effect", _fx.ToString()), ("active", fxAmount > 0.001 ? (fxLead != "" ? fxLead : _fx.ToString()) : ""), ("amount", Math.Round(fxAmount, 3)), ("freeze", _fxFreeze))),
             ("automix", D(("on", _autoMix?.Enabled ?? false))),
             ("controller", D(("connected", pads.Count), ("mixer", mixerSlot >= 0 ? SdlPads.NameOf(mixerSlot) : null), ("fx_pad", fxSlot >= 0 ? SdlPads.NameOf(fxSlot) : null),
                 ("pads", pads), ("error", SdlPads.LastError))),
