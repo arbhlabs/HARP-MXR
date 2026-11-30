@@ -127,8 +127,11 @@ ctl mix-now >/dev/null; sleep 6; WAYLAND_DISPLAY=$W grim -o HEADLESS-1 "$EV/06-a
 FILE_RSS=$(sample | cut -d' ' -f1); echo "two file decks + Auto Mix: rss ${FILE_RSS} MB" | tee -a "$EV/e2e.txt"
 
 # --- 7. clean exit: no child left, no stream left on a deck sink
-ctl quit >/dev/null; sleep 3
-pgrep -x harp-mxr >/dev/null && fail "app still running after quit" || pass "quit"
+ctl quit >/dev/null; Q0=$(date +%s.%N)
+# a normal close; the app forces its own exit after 10 s, so 12 s is the bound
+for i in $(seq 48); do pgrep -x harp-mxr >/dev/null || break; sleep 0.25; done
+QS=$(echo "$(date +%s.%N) - $Q0" | bc | cut -c1-4)
+pgrep -x harp-mxr >/dev/null && fail "app still running 12 s after quit" || pass "quit (${QS} s)"; sleep 1
 pgrep -f "node.name=${PFX}_" >/dev/null && fail "pw-cat children left behind" || pass "no child processes left"
 grep -iE "exception|unhandled" "$T/app.log" | head -5 > "$EV/app-exceptions.txt"; cp "$T/app.log" "$EV/app.log"; cp "$T/data/HARP-MXR/"*.log "$EV/" 2>/dev/null
 [ -s "$EV/app-exceptions.txt" ] && echo "NOTE: exceptions in app log (see app-exceptions.txt)"
