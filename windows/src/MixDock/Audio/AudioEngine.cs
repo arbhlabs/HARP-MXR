@@ -1,10 +1,12 @@
 using MixDock.Platform;
+#if !LINUX
 using NAudio.CoreAudioApi;
+#endif
 using NAudio.Wave;
 
 namespace MixDock.Audio;
 
-public sealed class AudioEngine : IAsyncDisposable
+public sealed partial class AudioEngine : IAsyncDisposable
 {
     private readonly SampleRing _aBuffer = new(RingFrames), _bBuffer = new(RingFrames);
     /// <summary>Deck rings hold the look-ahead delay line (up to 30 s) plus latency and overrun headroom.</summary>
@@ -15,9 +17,11 @@ public sealed class AudioEngine : IAsyncDisposable
     public readonly CueMixer Cue;
     public readonly DeckSource DeckA, DeckB;
     public readonly SyncController Sync;
-    private WasapiPlayer? _player, _cuePlayer;
     private string? _outputId, _cueId;
+#if !LINUX
+    private WasapiPlayer? _player, _cuePlayer;
     private MMDevice? _outputDevice, _cueDevice;
+#endif
     public string? OutputId => _outputId;
     public string? CueId => _cueId;
     public string? CueName { get; private set; }
@@ -32,10 +36,14 @@ public sealed class AudioEngine : IAsyncDisposable
         Cue = new CueMixer(Mixer);
         DeckA = new DeckSource(_aBuffer, A);
         DeckB = new DeckSource(_bBuffer, B);
+#if LINUX
+        DeckA.DeckIndex = 0; DeckB.DeckIndex = 1;
+#endif
         ReaderA.History = DeckA.History; ReaderB.History = DeckB.History;
         Sync = new SyncController(DeckA, ReaderA, DeckB, ReaderB);
         Mixer.Sync = Sync;
     }
+#if !LINUX   // Windows: WASAPI shared mode. Linux: linux/platform/Audio/AudioEngine.Linux.cs (pw-cat on PipeWire)
     public async Task SetOutputAsync(string endpointId)
     {
         if (endpointId == _outputId && _player != null) return;
@@ -118,6 +126,8 @@ public sealed class AudioEngine : IAsyncDisposable
             .Where(d => d.ID != mainId && d.ID != sinkId)
             .Select(d => (d, r: Rank(d.FriendlyName))).Where(x => x.r < 99).OrderBy(x => x.r).FirstOrDefault().d?.ID;
     }
+
+#endif
 
     public async ValueTask DisposeAsync()
     {

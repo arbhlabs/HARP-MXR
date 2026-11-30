@@ -8,6 +8,7 @@ namespace MixDock;
 
 public sealed partial class MainForm : Form
 {
+#if !LINUX
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
     protected override void OnHandleCreated(EventArgs e)
@@ -15,6 +16,7 @@ public sealed partial class MainForm : Form
         base.OnHandleCreated(e);
         int dark = 1; DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int));
     }
+#endif
     private readonly AudioEngine _engine = new();
     private readonly TakeoverController _takeoverA, _takeoverB;
     private readonly MonitorBar _monitor = new();
@@ -55,9 +57,15 @@ public sealed partial class MainForm : Form
         _config = preview || ShotPath != null ? new AppConfig() : AppConfig.Load();
         if (preview) _config.GamepadEnabled = false;
         ProtectedApps.Set(_config.ProtectedApps);
+#if LINUX
+        MixDock.Linux.LinuxSettingsApply.Apply(_config);
+#endif
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Text = "HARP//MXR"; try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!); } catch { }
+        Text = "HARP//MXR";
+#if !LINUX
+        try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!); } catch { }
+#endif
         ClientSize = new Size(1184, 920);
         MinimumSize = new Size(1120, 916);
         StartPosition = FormStartPosition.CenterScreen;
@@ -178,7 +186,12 @@ public sealed partial class MainForm : Form
             {
                 if (!_preview) { SessionTakeover.RecoverFromJournal(); AppRedirect.RecoverFromJournal(); }
                 RefreshDevices();
+#if LINUX
+                if (!_preview) { try { var cid = AudioEngine.ChooseCueDevice(AudioDiscovery.DefaultOutputId(), null); if (cid != null) _monitor.SetCueDevice(AudioDiscovery.Outputs().FirstOrDefault(o => o.Id == cid)?.Name); } catch { } }
+                if (!_preview) LinuxStartup();
+#else
                 if (!_preview) { try { var cid = AudioEngine.ChooseCueDevice(AudioDiscovery.DefaultOutputId(), null); if (cid != null) { using var en = new NAudio.CoreAudioApi.MMDeviceEnumerator(); _monitor.SetCueDevice(en.GetDevice(cid).FriendlyName); } } catch { } }
+#endif
                 if (!_preview) _hotkeys = new GlobalHotkeys(Handle, _config.Hotkeys);
                 if (!_preview) WarnUnknownBindings();
             }
@@ -490,6 +503,7 @@ public sealed partial class MainForm : Form
         SaveSlices();
         _config.Save();
     }
+#if !LINUX   // Linux has no WM_HOTKEY: `harp-mxr --ctl <command>` reaches the same handlers (linux/platform/Ctl)
     protected override void WndProc(ref Message m)
     {
         const int WM_HOTKEY = 0x0312;
@@ -498,6 +512,7 @@ public sealed partial class MainForm : Form
         { Dispatch(action, true); if (action.Contains("Pad:")) Dispatch(action, false); return; }   // a hotkey is a tap: pads get their release at once
         base.WndProc(ref m);
     }
+#endif
     protected override async void OnFormClosing(FormClosingEventArgs e)
     {
         if (_closing) { base.OnFormClosing(e); return; }
@@ -510,6 +525,9 @@ public sealed partial class MainForm : Form
         foreach (var m in _memory) m?.Dispose();
         try { SaveSettings(); } catch { /* don't prevent exit */ }
         _hotkeys?.Dispose();
+#if LINUX
+        LinuxShutdown();
+#endif
         StopMidi();
         await _audioChanges.WaitAsync();
         try { _takeoverA.Release(); _takeoverB.Release(); await _engine.DisposeAsync(); } catch { /* app is closing */ }

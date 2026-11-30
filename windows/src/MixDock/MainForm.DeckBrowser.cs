@@ -26,6 +26,15 @@ public sealed partial class MainForm
     private void OnDeckBrowserClick(int d, Control anchor)
     {
         if (_preview) { SetMessage("Deck browser is off in UI preview."); return; }
+#if LINUX
+        // LinuxAllowBrowserLaunch=false (default): the system's browser is managed elsewhere, so BROWSER shows the stream list instead
+        if (!MixDock.Linux.LinuxSettings.AllowBrowserLaunch)
+        {
+            Panel(d).Sources.DroppedDown = true;
+            SetMessage("Pick the playing browser tab (or any app) from the list. Each sounding tab is its own source.");
+            return;
+        }
+#endif
         _deckBrowser ??= new DeckBrowserService(new SystemBrowserProbe(), new ProcessBrowserLauncher(),
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         var installed = _deckBrowser.Installed();

@@ -30,6 +30,12 @@ public sealed class AppConfig
     public int LatencyMs { get; set; } = 120;
     /// <summary>Process names (substring, case-insensitive) MixDock never captures or redirects.</summary>
     public List<string> ProtectedApps { get; set; } = new();
+#if LINUX
+    /// <summary>Linux: launching a deck browser stays off unless this is true (the system's browser is managed elsewhere).</summary>
+    public bool LinuxAllowBrowserLaunch { get; set; } = false;
+    /// <summary>Linux: stream app/binary/node names (substring, case-insensitive) that are never captured or moved.</summary>
+    public List<string> LinuxNeverCapture { get; set; } = new();
+#endif
     /// <summary>Look-ahead delay per deck (A, B) in seconds, 0..30: live audio is heard this much later so the waveform
     /// shows what is coming. 0 keeps browser video in sync with the picture.</summary>
     public double[] LookAheadSec { get; set; } = [DefaultLookAheadSec, DefaultLookAheadSec];

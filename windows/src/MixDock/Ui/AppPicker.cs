@@ -11,10 +11,15 @@ public sealed class AppPicker:ComboBox
         DropDownHeight=320;IntegralHeight=false;AccessibleName="Choose an audio app";
     }
     public static string Key(string name)=>name.Split(" (",2)[0].Trim().ToLowerInvariant();
+#if LINUX
+    // PipeWire streams are named per stream ("Google Chrome tab 2 · title"): shown as they are
+    public static string DisplayName(string name)=>name.Length==0?"Choose an app":name;
+#else
     public static string DisplayName(string name)=>MixDock.Platform.DeckBrowserCommand.GroupLabel(name,DisplayName)??Key(name) switch{
         "vivaldi"=>"Vivaldi","spotify"=>"Spotify","chrome"=>"Chrome","msedge"=>"Microsoft Edge",
         "firefox"=>"Firefox","brave"=>"Brave","opera"=>"Opera","vlc"=>"VLC","ms-teams"=>"Microsoft Teams",
         var n=>n.Length==0?"Choose an app":char.ToUpper(n[0])+n[1..]};
+#endif
     protected override void OnDpiChangedAfterParent(EventArgs e){base.OnDpiChangedAfterParent(e);if(Parent is not IConsoleScale)ItemHeight=(int)(48*UiMetrics.Scale(this));else Parent.PerformLayout();}
     protected override void OnDrawItem(DrawItemEventArgs e) => Theme.Guard(() => DrawItemCore(e), "AppPicker", this);
     private void DrawItemCore(DrawItemEventArgs e)
@@ -28,9 +33,11 @@ public sealed class AppPicker:ComboBox
         string key=app is null?"":Key(app.Name);
         if(app!=null&&!_icons.ContainsKey(key)){
             Image? image=null;
+#if !LINUX   // Linux: Pid is a PipeWire stream id, not a process; the letter badge is used
             try{using var process=Process.GetProcessById(app.Pid);string? path=process.MainModule?.FileName;
                 if(path!=null){using var icon=Icon.ExtractAssociatedIcon(path);image=icon?.ToBitmap();}}
             catch(Exception ex)when(ex is ArgumentException or System.ComponentModel.Win32Exception or InvalidOperationException or System.IO.IOException){}
+#endif
             _icons[key]=image;
         }
         if(app!=null&&_icons.GetValueOrDefault(key) is Image img)e.Graphics.DrawImage(img,iconRect);
