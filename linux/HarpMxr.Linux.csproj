@@ -2,7 +2,7 @@
   <!-- HARP//MXR for Linux. The Windows app's sources (engine, DSP, Auto Mix, UI logic) are LINKED, not copied:
        linux/compat   = System.Windows.Forms + System.Drawing subset on SkiaSharp, hosted in an SDL2 window (native Wayland)
        linux/platform = PipeWire / ffmpeg / MPRIS / SDL2 pad / ALSA MIDI / XDG replacements for the Windows-only files
-       See LINUX-PORT-NOTES.md. Build on a PC:  dotnet publish linux/HarpMxr.Linux.csproj -c Release -r linux-x64 --self-contained -->
+       See LINUX-PORT-NOTES.md. Build on a PC:  dotnet publish linux/HarpMxr.Linux.csproj -c Release -r linux-x64 (self-contained) -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net9.0</TargetFramework>
