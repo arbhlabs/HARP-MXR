@@ -26,7 +26,7 @@ public static class AudioDiscovery
     public static List<OutputEndpoint> Outputs()
     {
         var g = PwGraph.Snapshot();
-        var sinks = g.Sinks.Where(s => !LinuxEnv.IsOwnNodeName(s.Name));
+        var sinks = g.Sinks.Where(s => !LinuxEnv.IsOwnNodeName(s.Name) || s.Name == LinuxEnv.ForcedOutput);   // a forced test sink may carry our prefix
         if (LinuxEnv.ForcedOutput is { } f) sinks = sinks.Where(s => s.Name == f);
         return sinks.Select(s => new OutputEndpoint(s.Name, s.Friendly)).OrderBy(d => d.Name).ToList();
     }

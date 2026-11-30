@@ -28,3 +28,4 @@ Thumbs.db
 
 # verify output and screenshots
 out/
+.artifacts-*/

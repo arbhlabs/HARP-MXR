@@ -98,11 +98,15 @@ public sealed class AlsaMidiPort : IMidiPort
 
     AlsaMidiPort(IntPtr seq, int client, int outPort, int inPort) { _seq = seq; _client = client; _outPort = outPort; _inPort = inPort; }
 
+    static int _loggedUnavailable;
+    /// <summary>MIDI is optional: the reason is logged once, the feature shows as unavailable, nothing else changes.</summary>
+    static void Unavailable(string why) { if (Interlocked.Exchange(ref _loggedUnavailable, 1) == 0) Log.Write("MIDI unavailable: " + why); }
+
     public static IMidiPort? TryCreate(string? preferredOut = null)
     {
         try
         {
-            if (snd_seq_open(out var seq, "default", OpenDuplex, Nonblock) < 0 || seq == IntPtr.Zero) return null;
+            if (snd_seq_open(out var seq, "default", OpenDuplex, Nonblock) < 0 || seq == IntPtr.Zero) { Unavailable("snd_seq_open failed (no /dev/snd/seq?)"); return null; }
             snd_seq_set_client_name(seq, MidiPorts.PortName);
             int outP = snd_seq_create_simple_port(seq, "HARP MXR out", CapRead | CapSubsRead, TypeMidiGeneric | TypeApplication);
             int inP = snd_seq_create_simple_port(seq, "HARP MXR in", CapWrite | CapSubsWrite, TypeMidiGeneric | TypeApplication);
@@ -111,7 +115,7 @@ public sealed class AlsaMidiPort : IMidiPort
             if (!string.IsNullOrWhiteSpace(preferredOut)) port.Connect(preferredOut, toDestination: true);
             return port;
         }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException) { return null; }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException) { Unavailable(ex.GetType().Name + ": " + ex.Message); return null; }
     }
 
     public bool Send(MidiEvent e)

@@ -1,5 +1,7 @@
 using MixDock.Audio;
+#if !LINUX
 using Windows.Storage;
+#endif
 
 namespace MixDock;
 
@@ -26,8 +28,12 @@ public sealed partial class MainForm
     {
         try
         {
+#if LINUX
+            return await MixDock.Linux.Ffprobe.ArtistAsync(path);
+#else
             var file = await StorageFile.GetFileFromPathAsync(path);
             return (await file.Properties.GetMusicPropertiesAsync()).Artist.Trim();
+#endif
         }
         catch (Exception) { return ""; } // Tags are optional, including on removable media.
     }

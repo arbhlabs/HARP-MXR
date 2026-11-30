@@ -51,7 +51,8 @@ public static class RestorePlanner
         string? t = g.TargetOf(stream.Id);
         if (!string.IsNullOrEmpty(t) && t != deckSink) return t;
         var linked = g.LinkedSink(stream.Id);
-        if (linked != null && linked.Name == "harp_hdmi") return linked.Name;
+        // an explicit, non-default home (harp_hdmi, a stream-level target, a hand-picked sink) stays explicit; the default sink is simply "no target"
+        if (linked != null && !LinuxEnv.IsOwnNodeName(linked.Name) && (linked.Name == "harp_hdmi" || (g.DefaultSink != null && linked.Name != g.DefaultSink))) return linked.Name;
         return null;
     }
 

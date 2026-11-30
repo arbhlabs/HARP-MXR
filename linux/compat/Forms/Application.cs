@@ -131,7 +131,14 @@ namespace System.Windows.Forms
         public static void SetUnhandledExceptionMode(UnhandledExceptionMode m, bool perThread) { _mode = m; }
         public static void AddMessageFilter(IMessageFilter f) { }
         public static void RemoveMessageFilter(IMessageFilter f) { }
-        public static void Exit() { _exit = true; foreach (var f in Forms.ToArray()) { try { f.Close(); } catch { } } UiThread.WakeUp(); }
+        public static void Exit()
+        {
+            // like WinForms: every open form is asked to close; a form that cancels (MainForm finishes its audio shutdown first) keeps the loop alive
+            bool cancelled = false;
+            foreach (var f in Forms.ToArray()) { try { f.Close(); } catch { } if (f.IsOpen) cancelled = true; }
+            if (!cancelled) _exit = true;
+            UiThread.WakeUp();
+        }
         public static void Exit(CancelEventArgs e) => Exit();
         public static void ExitThread() { _exit = true; UiThread.WakeUp(); }
 
@@ -143,14 +150,17 @@ namespace System.Windows.Forms
             if (_mode == UnhandledExceptionMode.ThrowException || h == null) { Console.Error.WriteLine("Unhandled UI exception: " + ex); }
         }
 
-        public static void Run() { RunLoop(() => _exit || Forms.Count == 0); }
+        public static void Run() { UiThread.Ensure(); _exit = false; RunLoop(() => _exit); }
         public static void Run(Form main)
         {
             UiThread.Ensure(); _exit = false;
-            main.Visible = true;
+            main.Visible = true; UiWindow.StartBenchIfRequested();
             RunLoop(() => _exit || main.IsDisposed || !main.IsOpen);
             ApplicationExit?.Invoke(null, EventArgs.Empty);
+            UiWindow.Primary?.Shutdown();
         }
+        internal static void RaiseActivate() { (UiWindow.Primary?.TopForm as Form)?.RaiseActivated(); }
+        internal static void RaiseDeactivate() { (UiWindow.Primary?.TopForm as Form)?.RaiseDeactivate(); }
         public static void Run(ApplicationContext ctx) { if (ctx.MainForm != null) Run(ctx.MainForm); else Run(); }
 
         internal static void RunLoop(Func<bool> done, int timeoutMs = -1)

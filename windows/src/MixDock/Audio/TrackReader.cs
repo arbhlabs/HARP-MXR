@@ -57,6 +57,9 @@ public static class TrackReaderFactory
         if (!File.Exists(path)) throw new TrackOpenException(TrackProblem.Missing, $"Can't play {name}: the file wasn't found");
         try
         {
+#if LINUX   // ffmpeg decodes every format (linux/platform/Audio/FfmpegTrackReader.cs)
+            return MixDock.Linux.FfmpegTrackReader.Open(path);
+#else
             switch (Sniff(path))
             {
                 case OggCodec.Vorbis: return new VorbisTrackReader(path);
@@ -64,6 +67,7 @@ public static class TrackReaderFactory
                 case OggCodec.Other: throw new TrackOpenException(TrackProblem.Unsupported, $"Can't play {name}: this file type isn't supported");
             }
             return new NAudioTrackReader(path);
+#endif
         }
         catch (TrackOpenException) { throw; }
         catch (Exception ex)

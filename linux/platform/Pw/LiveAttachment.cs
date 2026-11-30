@@ -179,7 +179,7 @@ public sealed class LiveAttachment : IDisposable
         {
             try
             {
-                var g = PwGraph.Snapshot(0);
+                var g = PwGraph.Snapshot(700);
                 var node = g.BySerial(Serial);
                 if (node == null)
                 {

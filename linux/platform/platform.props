@@ -1,1 +1,15 @@
-<Project><ItemGroup></ItemGroup></Project>
+<Project>
+  <!-- Windows files that linux/platform replaces WHOLE (same type names). Everything else is linked unchanged, with #if LINUX blocks where mixed. -->
+  <ItemGroup>
+    <Compile Remove="$(Win)/Audio/AppRedirect.cs" />
+    <Compile Remove="$(Win)/Audio/SessionTakeover.cs" />
+    <Compile Remove="$(Win)/Audio/TakeoverController.cs" />
+    <Compile Remove="$(Win)/Platform/AudioDiscovery.cs" />
+    <Compile Remove="$(Win)/Platform/ControllerProbe.cs" />
+    <Compile Remove="$(Win)/Platform/ExtraButtons.cs" />
+    <Compile Remove="$(Win)/Platform/GlobalHotkeys.cs" />
+    <Compile Remove="$(Win)/Platform/MediaControl.cs" />
+    <Compile Remove="$(Win)/Settings/DataFolder.cs" />
+    <Compile Remove="$(Win)/Program.cs" />
+  </ItemGroup>
+</Project>

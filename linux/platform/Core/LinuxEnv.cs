@@ -26,7 +26,7 @@ public static class LinuxEnv
 
     static readonly Regex OwnNode = new(@"(^|[._-])mxr([._-]|$)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     /// <summary>True for a node that belongs to any instance of this app (any prefix containing "mxr").</summary>
-    public static bool IsOwnNodeName(string? nodeName) => !string.IsNullOrEmpty(nodeName) && OwnNode.IsMatch(nodeName);
+    public static bool IsOwnNodeName(string? nodeName) => !string.IsNullOrEmpty(nodeName) && (OwnNode.IsMatch(nodeName) || nodeName.StartsWith(NodePrefix + "_", StringComparison.Ordinal));
     public static bool IsOwnDeckSink(string? nodeName) => IsOwnNodeName(nodeName) && nodeName!.Contains("_deck_", StringComparison.OrdinalIgnoreCase);
 }
 

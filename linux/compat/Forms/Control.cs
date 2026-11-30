@@ -10,7 +10,9 @@ namespace System.Windows.Forms
     public class CreateParams { public int Style, ExStyle, ClassStyle, X, Y, Width, Height; public string? ClassName, Caption; public IntPtr Parent; public object? Param; }
 
     /// <summary>The control tree. Geometry, layout (dock/anchor), focus and tree maintenance; input is in Control.Input.cs, painting in Control.Paint.cs.</summary>
-    public partial class Control : Component
+    public interface IWin32Window { IntPtr Handle { get; } }
+
+    public partial class Control : Component, IWin32Window
     {
         private static int _nextHandle = 0x1000;
         private readonly IntPtr _handle = (IntPtr)Interlocked.Add(ref _nextHandle, 4);
@@ -197,6 +199,7 @@ namespace System.Windows.Forms
             set => SetVisibleCore(value);
         }
         internal bool SelfVisible => _visible;
+        internal void SetSelfVisible(bool v) { _visible = v; }
         protected virtual void SetVisibleCore(bool value)
         {
             if (_visible == value) { return; }
@@ -271,6 +274,7 @@ namespace System.Windows.Forms
                 _owner.OnControlAdded(new ControlEventArgs(c));
                 _owner.PerformLayout(c, "Parent"); _owner.Invalidate(c._bounds, false, true);
             }
+            public virtual void Add(Control c, int column, int row) { Add(c); if (_owner is TableLayoutPanel t) t.SetCellPosition(c, new TableLayoutPanelCellPosition(column, row)); }
             public virtual void AddRange(Control[] cs) { _owner.SuspendLayout(); foreach (var c in cs) Add(c); _owner.ResumeLayout(true); }
             int System.Collections.IList.Add(object? v) { Add((Control)v!); return _l.Count - 1; }
             void System.Collections.IList.Insert(int i, object? v) => Insert(i, (Control)v!);

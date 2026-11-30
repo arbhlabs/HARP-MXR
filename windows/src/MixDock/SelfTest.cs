@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text;
+#if !LINUX
 using NAudio.CoreAudioApi;
+#endif
 using NAudio.Wave;
 using MixDock.Audio;
 
@@ -12,6 +14,7 @@ public static class SelfTest
     private static readonly StringBuilder Out = new();
     private static void P(string s) { Out.AppendLine(s); Log.Write("SELFTEST " + s); }
 
+#if !LINUX   // WASAPI session probes; the Linux equivalent is linux/server/e2e.sh
     static void DumpSessions(string title)
     {
         P($"-- sessions: {title}");
@@ -69,6 +72,7 @@ public static class SelfTest
         return peak;
     }
 
+#endif
     static async Task<(float rawPeak, double kbps, float dspPeak)> Deck(DeckSource d, int ms)
     {
         d.TakeRawPeak(); long b0 = d.TotalBytes;
@@ -77,6 +81,7 @@ public static class SelfTest
         return (d.TakeRawPeak(), (b1 - b0) / 1024.0 / (ms / 1000.0), d.Dsp.Peak);
     }
 
+#if !LINUX
     static int ParentPid(int pid)
     {
         using var q = new System.Management.ManagementObjectSearcher($"SELECT ParentProcessId FROM Win32_Process WHERE ProcessId={pid}");
@@ -84,6 +89,7 @@ public static class SelfTest
         return 0;
     }
 
+#endif
     /// <summary>Silent offline DSP check: gain of a sine at several freqs under each setting.</summary>
     static double Gain(DeckParameters p, double hz)
     {
@@ -256,7 +262,9 @@ public static class SelfTest
             File.WriteAllLines(Path.Combine(args[audioGate+1], "automix-check.txt"), lines);
             return failures == 0 ? 0 : 1;
         }
+#if !LINUX
         var redir = new AppRedirect();
+#endif
         if (args.Contains("--offline")) { OfflineTests(); await FileDeckTest(); File.WriteAllText(path, Out.ToString()); return Out.ToString().Contains("FAIL") ? 1 : 0; }
         try
         {
@@ -270,6 +278,10 @@ public static class SelfTest
 
             OfflineTests();
             await FileDeckTest();
+#if LINUX
+            P("live-app probe: Windows only (WASAPI sessions). On Linux use linux/server/e2e.sh.");
+            return Out.ToString().Contains("FAIL") ? 1 : 0;
+#else
             var procs = Process.GetProcessesByName(exeName);
             var set = procs.Select(p => p.Id).ToHashSet();
             var parentOf = new Dictionary<int, int>();
@@ -338,11 +350,14 @@ public static class SelfTest
             rc = ok ? 0 : 1;
             await eng.DeckA.StopAsync();
             P("RESULT pipeline " + (rc == 0 ? "PASS" : "FAIL"));
+#endif
         }
         catch (Exception ex) { P("EXCEPTION " + ex); rc = 3; }
         finally
         {
+#if !LINUX
             try { redir.Restore(); } catch { }
+#endif
             File.WriteAllText(path, Out.ToString());
         }
         return rc;
