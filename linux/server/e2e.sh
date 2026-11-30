@@ -9,6 +9,8 @@ PFX=mxrtest; F=0; MXR="$APP/harp-mxr"
 pass() { echo "PASS $1"; echo "PASS $1" >> "$EV/e2e.txt"; }
 fail() { echo "FAIL $1"; echo "FAIL $1" >> "$EV/e2e.txt"; F=1; }
 : > "$EV/e2e.txt"
+# the virtual pad is visible to every pad reader: never test while the old mixer (reads /dev/input/js*) or a live MXR is open
+if pgrep -f 'harp-hdmi/mixer/harp_mixer.py' >/dev/null || pgrep -x harp-mxr >/dev/null; then echo "SKIP: a mixer is open on the Server; try again later"; rmdir "$T/labwc" "$T/cfg" "$T/data" "$T"; exit 3; fi
 ctl() { HARP_MXR_NODE_PREFIX=$PFX "$MXR" --ctl "$@" 2>/dev/null; }
 jq1() { python3 -c "import json,sys
 try:
