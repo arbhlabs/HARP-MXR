@@ -2,3 +2,6 @@
 *.sh text eol=lf
 *.ico binary
 *.png binary
+
+linux/server/* text eol=lf
+*.sh text eol=lf
