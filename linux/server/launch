@@ -5,13 +5,19 @@ export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-wayland,x11}
 APP=/opt/harp-mxr/current/harp-mxr
 key() { wtype -M ctrl -M alt -M logo -k "$1"; }
+# TV layout: "half" (default: browser left, mixer right) or "full" (mixer maximised; text is small at half width).
+# Change it with:  echo full > ~/.config/HARP-MXR/tv-layout
+LAYOUT=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/HARP-MXR/tv-layout" 2>/dev/null); [ "$LAYOUT" = full ] || LAYOUT=half
 arrange() {
   sleep 4                                   # the TV receiver moves a newly opened window first; this runs after it
   if wlrctl toplevel focus app_id:google-chrome 2>/dev/null; then sleep 0.4; key F10; sleep 0.4; fi
+  if [ "$LAYOUT" = full ]; then wlrctl toplevel focus app_id:com.arbhlabs.harpmxr 2>/dev/null && { sleep 0.4; key F11; }; return; fi
   if wlrctl toplevel focus app_id:com.arbhlabs.harpmxr 2>/dev/null; then sleep 0.4; key F12; fi
 }
 # the old Python mixer and HARP MXR must never run together: both would own the same PipeWire streams
 pkill -f 'harp-hdmi/mixer/harp_mixer.py' 2>/dev/null
-if pgrep -x harp-mxr >/dev/null; then arrange; exit 0; fi
+# already open: the TV tile waits for a new window, so show the 2 s notice (same app id), then put the mixer back in place.
+# The running mixer is never restarted: a second press must not stop a mix.
+if "$APP" --ctl ping >/dev/null 2>&1; then "$APP" --notice >/dev/null 2>&1; arrange; exit 0; fi
 if [ "$1" = "--no-split" ]; then shift; else arrange & fi
 exec "$APP" "$@"

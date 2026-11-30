@@ -71,6 +71,13 @@ WAYLAND_DISPLAY=$W wlrctl toplevel focus app_id:com.arbhlabs.harpmxr; sleep 0.3
 WAYLAND_DISPLAY=$W wtype -M ctrl -M alt -M logo -k F12; sleep 2
 WAYLAND_DISPLAY=$W grim -o HEADLESS-1 "$EV/02-tv-right-half.png" && pass "screenshot TV right half"
 
+# a second start (the TV tile pressed again): a 2 s notice window with the same app id, the running mixer untouched
+nwin() { WAYLAND_DISPLAY=$W wlrctl toplevel list 2>/dev/null | grep -c '^com.arbhlabs.harpmxr'; }
+run "$MXR" --notice > "$T/notice.log" 2>&1 & NP=$!
+N2=0; for i in $(seq 40); do sleep 0.25; [ "$(nwin)" -ge 2 ] && { N2=1; WAYLAND_DISPLAY=$W grim -o HEADLESS-1 "$EV/02b-already-open-notice.png"; break; }; done
+wait $NP; sleep 0.5
+[ $N2 = 1 ] && [ "$(nwin)" = 1 ] && [ "$(pgrep -n -x harp-mxr)" = "$APID" ] && pass "second start: notice window opens and closes, the running mixer keeps its process" || fail "second start notice (seen=$N2 windows now=$(nwin))"
+
 sample() { ps -o rss=,pcpu= -p $APID | awk '{printf "%d %.1f\n",$1/1024,$2}'; }
 cpu() { a=$(awk '{print $14+$15}' /proc/$APID/stat); sleep "$1"; b=$(awk '{print $14+$15}' /proc/$APID/stat); echo "scale=1; ($b-$a)*100/$(getconf CLK_TCK)/$1" | bc; }
 S=$(ctl status); echo "$S" > "$EV/status-idle.json"

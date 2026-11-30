@@ -48,6 +48,20 @@ internal static class Program
         {
             CtlServer.Send(sock, new[] { "raise" }, 3000);
             Console.Error.WriteLine("HARP//MXR is already running.");
+            // A launcher that waits for a new window (the HARP Server TV tile does, for 45 s) gets one: a short notice with the
+            // same app id. The running mixer and whatever it is playing are never restarted for a second press.
+            if (args.Contains("--notice") && Environment.GetEnvironmentVariable("HARP_MXR_HEADLESS") != "1")
+            {
+                try
+                {
+                    var f = new Form { Text = "HARP//MXR", ClientSize = new Size(520, 150), BackColor = MixDock.Ui.Theme.Background, ForeColor = MixDock.Ui.Theme.Text, StartPosition = FormStartPosition.CenterScreen };
+                    f.Controls.Add(new Label { Text = "HARP//MXR is already open", Font = MixDock.Ui.Theme.Font(20, true), ForeColor = MixDock.Ui.Theme.Amber, AutoSize = false, Bounds = new Rectangle(28, 34, 470, 36) });
+                    f.Controls.Add(new Label { Text = "Your mix keeps playing. Bringing it to the front.", Font = MixDock.Ui.Theme.Font(12), ForeColor = MixDock.Ui.Theme.Text, AutoSize = false, Bounds = new Rectangle(28, 82, 470, 26) });
+                    var t = new System.Windows.Forms.Timer { Interval = 2200 }; t.Tick += (_, _) => { t.Stop(); f.Close(); }; t.Start();
+                    Application.Run(f);
+                }
+                catch (Exception ex) { Console.Error.WriteLine("notice window: " + ex.Message); }
+            }
             return 0;
         }
 
@@ -79,7 +93,8 @@ internal static class Program
     }
 
     private const string Usage = @"HARP//MXR for Linux
-  harp-mxr                          open the mixer (one instance; a second start only raises the first)
+  harp-mxr                          open the mixer (one instance; a second start only raises the first;
+                                    with --notice it also shows a 2 s ""already open"" window for launchers that wait for one)
   harp-mxr --ctl <command>          talk to the running mixer, print the JSON reply, exit 0/1 (no window)
       status | sources | source <a|b> <id|name> | release <a|b> | load <a|b> <file> | play|pause <a|b>
       pause-all [toggle|pause|resume] | crossfader <0..1> | master <0..1> | focus <a|b> | automix on|off | mix-now | skip
