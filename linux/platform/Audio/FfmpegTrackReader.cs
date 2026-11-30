@@ -22,7 +22,8 @@ public sealed class FfmpegTrackReader : ITrackReader
     public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(Rate, 2);
     public TimeSpan TotalTime { get; }
 
-    FfmpegTrackReader(string path, TimeSpan total) { _path = path; TotalTime = total; }
+    readonly bool _mono;
+    FfmpegTrackReader(string path, TimeSpan total, bool mono) { _path = path; TotalTime = total; _mono = mono; }
 
     /// <summary>Opens a file: ffprobe must find audio and a duration, otherwise a <see cref="TrackOpenException"/> with a plain message.</summary>
     public static FfmpegTrackReader Open(string path)
@@ -33,7 +34,7 @@ public sealed class FfmpegTrackReader : ITrackReader
         if (!r.Ok) throw new TrackOpenException(TrackProblem.Damaged, $"Can't play {name}: the file is damaged or not audio", new InvalidDataException(r.Err));
         var dur = ParseDuration(r.Out);
         if (dur == null || dur.Value <= TimeSpan.Zero) throw new TrackOpenException(TrackProblem.Damaged, $"Can't play {name}: no audio found in this file");
-        return new FfmpegTrackReader(path, dur.Value);
+        return new FfmpegTrackReader(path, dur.Value, r.Out.Split('\n').Any(l => l.Trim() == "channels=1"));
     }
 
     /// <summary>"file:" + absolute path: ffmpeg never mistakes a name with a colon or a leading dash for a protocol or an option.</summary>
@@ -41,30 +42,33 @@ public sealed class FfmpegTrackReader : ITrackReader
 
     public static List<string> ProbeArgs(string path) => new()
     {
-        "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=duration:format=duration", "-of", "default=noprint_wrappers=1:nokey=1", "-i", Url(path)
+        "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels,duration:format=duration", "-of", "default=noprint_wrappers=1", "-i", Url(path)
     };
 
     /// <summary>First positive number in ffprobe's output (stream duration first, then container duration); null when none.</summary>
     public static TimeSpan? ParseDuration(string text)
     {
         foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            if (double.TryParse(line.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double s) && s > 0 && s < 7 * 24 * 3600)
+            if (line.Trim().StartsWith("duration=") && double.TryParse(line.Trim().Substring(9), NumberStyles.Float, CultureInfo.InvariantCulture, out double s) && s > 0 && s < 7 * 24 * 3600)
                 return TimeSpan.FromSeconds(s);
         return null;
     }
 
-    public static List<string> DecodeArgs(string path, double startSec)
+    public static List<string> DecodeArgs(string path, double startSec, bool mono = false)
     {
         var a = new List<string> { "-v", "error", "-nostdin", "-nostats" };
         if (startSec > 0.001) { a.Add("-ss"); a.Add(startSec.ToString("0.######", CultureInfo.InvariantCulture)); }
-        a.AddRange(new[] { "-i", Url(path), "-vn", "-sn", "-dn", "-map", "0:a:0", "-f", "f32le", "-acodec", "pcm_f32le", "-ac", "2", "-ar", Rate.ToString(), "-" });
+        a.AddRange(new[] { "-i", Url(path), "-vn", "-sn", "-dn", "-map", "0:a:0", "-f", "f32le", "-acodec", "pcm_f32le" });
+        // a mono file plays at full level on both sides, as on Windows (ffmpeg's own upmix would drop it 3 dB)
+        if (mono) { a.Add("-af"); a.Add("pan=stereo|c0=c0|c1=c0"); }
+        a.AddRange(new[] { "-ac", "2", "-ar", Rate.ToString(), "-" });
         return a;
     }
 
     void Start()
     {
         double sec = _startFrames / (double)Rate;
-        _child = OwnedChild.Start(Ffmpeg, DecodeArgs(_path, sec), "ffmpeg", stdout: true);
+        _child = OwnedChild.Start(Ffmpeg, DecodeArgs(_path, sec, _mono), "ffmpeg", stdout: true);
         _stream = _child.Proc.StandardOutput.BaseStream;
         _framesRead = 0;
     }
