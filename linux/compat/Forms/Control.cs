@@ -372,7 +372,7 @@ namespace System.Windows.Forms
             // r is in this control's client coordinates, or (inParentCoords) the same coordinates as this control's children bounds
             var o = ClientScreenOrigin();
             var rr = new Rectangle(r.X + o.X, r.Y + o.Y, r.Width, r.Height);
-            if (!inParentCoords) { }
+            if (MixDock.Compat.Host.UiStats.On) MixDock.Compat.Host.UiStats.Note(this, rr);
             win.Invalidate(rr);
         }
         public void Update() { Window?.PaintNow(); }

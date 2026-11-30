@@ -54,10 +54,16 @@ namespace MixDock.Compat.Host
             try { if (!EnsureInit(out _)) return null; if (Sdl.SDL_GetDisplayBounds(0, out var r) == 0 && r.W > 0) return new Rectangle(r.X, r.Y, r.W, r.H); } catch { }
             return null;
         }
+        [System.Runtime.InteropServices.DllImport("libc", SetLastError = true)] private static extern int setenv(string name, string value, int overwrite);
         private static bool EnsureInit(out string? error)
         {
             error = null; if (_inited) return true;
             if (Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") == null && Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") != null) Sdl.SDL_SetHint("SDL_VIDEODRIVER", "wayland,x11");
+            // the compositor's window rules, the TV tile and the tests find the window by this id (Wayland app_id / X11 WM_CLASS)
+            string appId = Environment.GetEnvironmentVariable("HARP_MXR_APP_ID") ?? "com.arbhlabs.harpmxr";
+            // SDL 2 reads the Wayland app id with getenv(), which a managed SetEnvironmentVariable never reaches: set the real environment
+            if (OperatingSystem.IsLinux()) { try { setenv("SDL_VIDEO_WAYLAND_WMCLASS", appId, 1); setenv("SDL_VIDEO_X11_WMCLASS", appId, 1); } catch { } }
+            Sdl.SDL_SetHint("SDL_APP_ID", appId); Sdl.SDL_SetHint("SDL_VIDEO_WAYLAND_WMCLASS", appId); Sdl.SDL_SetHint("SDL_VIDEO_X11_WMCLASS", appId);
             Sdl.SDL_SetHint("SDL_VIDEO_ALLOW_SCREENSAVER", "1"); Sdl.SDL_SetHint("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");
             if (Sdl.SDL_Init(Sdl.INIT_VIDEO | Sdl.INIT_EVENTS) != 0) { error = Sdl.Error(); return false; }
             _inited = true; return true;
@@ -111,12 +117,17 @@ namespace MixDock.Compat.Host
 
         // ------------------------------------------------------------------ presentation
         /// <summary>Copy the dirty rectangles of the Skia backing bitmap into the SDL window surface and flip it.</summary>
+        private bool _forcePresent = true; private IntPtr _lastPixels; private int _lastW, _lastH;
+        /// <summary>Frames that reached the compositor / frames whose pixels were unchanged and were dropped.</summary>
+        public static long Presented, Skipped;
         public void Present(SKBitmap back, List<Rectangle> dirty)
         {
             if (_win == IntPtr.Zero || dirty.Count == 0) return;
             var surf = Sdl.SDL_GetWindowSurface(_win); if (surf == IntPtr.Zero) { Warn("SDL_GetWindowSurface failed: " + Sdl.Error()); return; }
             int sw = Marshal.ReadInt32(surf, 16), sh = Marshal.ReadInt32(surf, 20), pitch = Marshal.ReadInt32(surf, 24);
             var px = Marshal.ReadIntPtr(surf, 32);
+            bool force = _forcePresent || px != _lastPixels || sw != _lastW || sh != _lastH;   // new surface, resize, expose: everything goes out
+            _forcePresent = false; _lastPixels = px; _lastW = sw; _lastH = sh;
             var fmt = Marshal.ReadIntPtr(surf, 8);
             if (px == IntPtr.Zero || fmt == IntPtr.Zero || Marshal.ReadByte(fmt, 17) != 4) { Warn("window surface not usable (pixels " + (px == IntPtr.Zero ? "null" : "ok") + ")"); return; }
             // if the compositor resized the window before our resize event was handled, present what fits (the event repaints the rest)
@@ -128,10 +139,20 @@ namespace MixDock.Compat.Host
             {
                 var d = Rectangle.Intersect(r0, fit); if (d.Width <= 0 || d.Height <= 0) continue;
                 int bytes = d.Width * 4;
-                for (int y = d.Top; y < d.Bottom; y++) Buffer.MemoryCopy(src + (long)y * srcRow + d.Left * 4L, dst + (long)y * pitch + d.Left * 4L, bytes, bytes);
-                rects[n++] = new SdlRect { X = d.X, Y = d.Y, W = d.Width, H = d.Height };
+                // The window surface still holds what was presented last. Rows that did not change are not copied and not
+                // presented: a meter or jog wheel that redraws the same picture 30 times a second then costs no present at all.
+                int top = -1, bottom = -1;
+                for (int y = d.Top; y < d.Bottom; y++)
+                {
+                    byte* sp = src + (long)y * srcRow + d.Left * 4L, dp = dst + (long)y * pitch + d.Left * 4L;
+                    if (!force && new ReadOnlySpan<byte>(sp, bytes).SequenceEqual(new ReadOnlySpan<byte>(dp, bytes))) continue;
+                    Buffer.MemoryCopy(sp, dp, bytes, bytes);
+                    if (top < 0) top = y; bottom = y + 1;
+                }
+                if (top < 0) continue;
+                rects[n++] = new SdlRect { X = d.X, Y = top, W = d.Width, H = bottom - top };
             }
-            if (n > 0) Sdl.SDL_UpdateWindowSurfaceRects(_win, ref rects[0], n);
+            if (n > 0) { Presented++; Sdl.SDL_UpdateWindowSurfaceRects(_win, ref rects[0], n); } else Skipped++;
         }
 
         // ------------------------------------------------------------------ event pump
@@ -172,7 +193,7 @@ namespace MixDock.Compat.Host
                     switch (e.WinEvent)
                     {
                         case Sdl.WE_SIZE_CHANGED: _ui.Resize(e.WinData1, e.WinData2, true); break;
-                        case Sdl.WE_EXPOSED: _ui.Invalidate(new Rectangle(0, 0, _ui.Width, _ui.Height)); break;
+                        case Sdl.WE_EXPOSED: _forcePresent = true; _ui.Invalidate(new Rectangle(0, 0, _ui.Width, _ui.Height)); break;
                         case Sdl.WE_LEAVE: _ui.OnMouseLeaveWindow(); break;
                         case Sdl.WE_FOCUS_LOST: _ui.OnFocusLost(); break;
                         case Sdl.WE_FOCUS_GAINED: _ui.OnFocusGained(); _ui.Invalidate(new Rectangle(0, 0, _ui.Width, _ui.Height)); break;

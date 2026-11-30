@@ -20,7 +20,9 @@ try:
 except Exception as e: print('')" "$1"; }
 cleanup() {
   ctl quit >/dev/null; sleep 1
-  for p in "$T"/*.pid; do [ -f "$p" ] && kill -- -"$(cat "$p")" 2>/dev/null; done
+  # test streams first, their sink last: a stream that outlives its sink could fall back to a real output
+  for n in tone1 tone2 app labwc null; do p="$T/$n.pid"; [ -f "$p" ] || continue; q=$(cat "$p"); pkill -P "$q" 2>/dev/null; kill -- -"$q" 2>/dev/null; kill "$q" 2>/dev/null; done
+  pkill -f "node.name=[m]xrtone_" 2>/dev/null; pkill -f "node.name=${PFX}[_]" 2>/dev/null
   pkill -f "labwc -C $T/labwc" 2>/dev/null; sudo -n pkill -f "$HERE/vpad.py" 2>/dev/null
   HARP_MXR_NODE_PREFIX=$PFX XDG_CONFIG_HOME=$T/cfg XDG_DATA_HOME=$T/data "$MXR" --unmute-all >/dev/null 2>&1
   rm -rf "$T"
@@ -38,7 +40,7 @@ W=$(basename "$W"); WAYLAND_DISPLAY=$W wlr-randr --output HEADLESS-1 --custom-mo
 pass "headless compositor $W"
 
 # --- 2. private output sink (discarded) and two private test streams (never linked to a real device)
-setsid pw-cat --record --raw --format f32 --rate 44100 --channels 2 -P "{ media.class=Audio/Sink node.name=${PFX}_null node.description=\"MXR test null\" }" - > /dev/null 2>&1 &
+setsid pw-cat --record --raw --format f32 --rate 44100 --channels 2 -P "{ media.class=Audio/Sink node.name=mxre2e_null node.description=\"MXR test null\" }" - > /dev/null 2>&1 &
 echo $! > "$T/null.pid"; sleep 1.5
 tone() { python3 -c "
 import math,struct,sys
@@ -51,13 +53,13 @@ while True:
         v=0.25*math.sin(2*math.pi*f*t)+(0.5*math.sin(2*math.pi*60*t)*math.exp(-beat*12))
         b+=struct.pack('<ff',v,v); n+=1
     out.write(b)
-" "$1" "$2" | pw-cat --playback --raw --format f32 --rate 44100 --channels 2 --target ${PFX}_null -P "{ node.name=$3 application.name=$3 media.name=\"$3\" }" - ; }
+" "$1" "$2" | pw-cat --playback --raw --format f32 --rate 44100 --channels 2 --target mxre2e_null -P "{ node.name=$3 application.name=$3 media.name=\"$3\" node.dont-fallback=true }" - ; }
 (tone 440 120 mxrtone_one) > /dev/null 2>&1 & echo $! > "$T/tone1.pid"
 (tone 660 126 mxrtone_two) > /dev/null 2>&1 & echo $! > "$T/tone2.pid"
 ffmpeg -v error -y -f lavfi -i "sine=frequency=330:duration=40" -ac 2 -ar 44100 "$T/track.flac" && ffmpeg -v error -y -f lavfi -i "sine=frequency=550:duration=40" -ac 2 -ar 44100 -b:a 192k "$T/track.mp3"
 
 # --- 3. the app, native Wayland, right half of the output
-run() { WAYLAND_DISPLAY=$W SDL_VIDEODRIVER=wayland XDG_CONFIG_HOME=$T/cfg XDG_DATA_HOME=$T/data HARP_MXR_NODE_PREFIX=$PFX HARP_MXR_OUTPUT=${PFX}_null "$@"; }
+run() { WAYLAND_DISPLAY=$W SDL_VIDEODRIVER=wayland XDG_CONFIG_HOME=$T/cfg XDG_DATA_HOME=$T/data HARP_MXR_NODE_PREFIX=$PFX HARP_MXR_OUTPUT=mxre2e_null "$@"; }
 run setsid nice -n 10 "$MXR" > "$T/app.log" 2>&1 &
 echo $! > "$T/app.pid"
 for i in $(seq 60); do sleep 0.5; WAYLAND_DISPLAY=$W wlrctl toplevel find app_id:com.arbhlabs.harpmxr 2>/dev/null && break; done
@@ -87,7 +89,7 @@ pw-dump | python3 -c "
 import json,sys
 d=json.load(sys.stdin); n={o['id']:o['info']['props'].get('node.name') for o in d if o['type'].endswith('Node')}
 l=[(n.get(o['info']['output-node-id']),n.get(o['info']['input-node-id'])) for o in d if o['type'].endswith('Link')]
-ok=any(a=='mxrtone_one' and b=='${PFX}_deck_a' for a,b in l) and any(a=='mxrtone_two' and b=='${PFX}_deck_b' for a,b in l) and not any(str(a).startswith('mxrtone') and b=='${PFX}_null' for a,b in l) and any(a=='${PFX}_out' and b=='${PFX}_null' for a,b in l)
+ok=any(a=='mxrtone_one' and b=='${PFX}_deck_a' for a,b in l) and any(a=='mxrtone_two' and b=='${PFX}_deck_b' for a,b in l) and not any(str(a).startswith('mxrtone') and b=='mxre2e_null' for a,b in l) and any(a=='${PFX}_out' and b=='mxre2e_null' for a,b in l)
 sys.exit(0 if ok else 1)" && pass "streams re-routed through the decks, mix goes to the chosen output only" || fail "routing links"
 WAYLAND_DISPLAY=$W grim -o HEADLESS-1 "$EV/03-two-live-decks.png"
 MIX_CPU=$(cpu 20); MIX_RSS=$(sample | cut -d' ' -f1)
@@ -111,7 +113,7 @@ pw-dump | python3 -c "
 import json,sys
 d=json.load(sys.stdin); n={o['id']:o['info']['props'].get('node.name') for o in d if o['type'].endswith('Node')}
 l=[(n.get(o['info']['output-node-id']),n.get(o['info']['input-node-id'])) for o in d if o['type'].endswith('Link')]
-sys.exit(0 if any(a=='mxrtone_one' and b=='${PFX}_null' for a,b in l) and any(a=='mxrtone_two' and b=='${PFX}_null' for a,b in l) else 1)" && pass "release gives both streams back to their old output" || fail "release did not restore the streams"
+sys.exit(0 if any(a=='mxrtone_one' and b=='mxre2e_null' for a,b in l) and any(a=='mxrtone_two' and b=='mxre2e_null' for a,b in l) else 1)" && pass "release gives both streams back to their old output" || fail "release did not restore the streams"
 ctl load a "$T/track.flac" >/dev/null; ctl load b "$T/track.mp3" >/dev/null; sleep 5; ctl play a >/dev/null; ctl play b >/dev/null; sleep 4
 S=$(ctl status); echo "$S" > "$EV/status-files.json"
 [ "$(echo "$S" | jq1 decks.0.kind)" = "file" ] && [ "$(echo "$S" | jq1 decks.1.kind)" = "file" ] && python3 -c "import sys; sys.exit(0 if float('$(echo "$S" | jq1 decks.0.level)' or 0)>0.01 and float('$(echo "$S" | jq1 decks.1.level)' or 0)>0.01 else 1)" && pass "file decks play (FLAC + MP3 through ffmpeg)" || fail "file decks"

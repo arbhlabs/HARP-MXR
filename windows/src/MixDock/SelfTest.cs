@@ -199,7 +199,7 @@ public static class SelfTest
     {
         foreach (double bpm in new[] { 90.0, 124.0, 140.0 })
         {
-            var d = new BpmDetector { Synchronous = true };   // pool analysis lost the race on a busy machine: detected 0 BPM var tr = Track(bpm, 20);
+            var d = new BpmDetector { Synchronous = true }; var tr = Track(bpm, 20);   // synchronous: pool analysis lost the race on a busy machine (0 BPM)
             for (int i = 0; i < tr.Length; i += 882) d.Feed(tr.AsSpan(i, Math.Min(882, tr.Length - i)));
             double period = 60.0 / bpm; double expPhase = (20.0 % period) / period;
             double diff = Math.Abs(d.Phase - expPhase); diff = Math.Min(diff, 1 - diff);

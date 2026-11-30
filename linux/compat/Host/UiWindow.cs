@@ -164,8 +164,11 @@ namespace MixDock.Compat.Host
             if (!TakeDirty(_frame) || _frame.Count == 0) return;
             _lastPaint = Stopwatch.GetTimestamp();
             if (Host == null) return;       // headless: nothing consumes the window surface; DrawToBitmap / Snapshot render on demand
+            long t0 = Stopwatch.GetTimestamp();
             foreach (var d in _frame) RenderLayers(_canvas, d);
+            long t1 = Stopwatch.GetTimestamp();
             Host.Present(_back, _frame);
+            if (UiStats.On) UiStats.Frame(_frame, t1 - t0, Stopwatch.GetTimestamp() - t1);
         }
 
         /// <summary>Paint every layer into the canvas, clipped to `d` (window coordinates).</summary>
