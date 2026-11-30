@@ -63,18 +63,52 @@ open("$REG","w").write(json.dumps({"id":"mixer","name":"HARP MXR","icon":"app","
 P
 sudo -n chown root:root $REG; sudo -n chmod 644 $REG
 python3 -I -c 'import sys; sys.path.insert(0,"/usr/local/lib/ubana"); import ubana_apps as u; sys.exit(1 if "mixer" in str(u.skipped()) or not u.get("mixer") else 0)' || fail "registry rejects the entry"
-python3 - "$RC" "$O" <<'P' || fail "rc.xml"
-import sys
-p, o = sys.argv[1], sys.argv[2]
+# every hotkey from the app's own config becomes a labwc keybind (the app prints them; --exe keeps the stable /current path across versions)
+KEYS=$(mktemp)
+"$O/current/harp-mxr" --print-labwc-keybinds --exe "$O/current/harp-mxr" > "$KEYS" 2>> "$D/apply-mxr.log" || : > "$KEYS"
+python3 - "$RC" "$O" "$KEYS" <<'P' || fail "rc.xml"
+import sys, os, re
+import xml.dom.minidom as m
+p, o, keysfile = sys.argv[1], sys.argv[2], sys.argv[3]
+BEGIN, END = "<!-- HARP MXR keys begin -->", "<!-- HARP MXR keys end -->"
 s = open(p).read()
-if "harp-mxr --ctl pause-all" not in s:
-    key = '    <!-- HARP MXR: pause or resume both decks from anywhere (Windows: Ctrl+Alt+Shift+Space) -->\n    <keybind key="C-A-S-space"><action name="Execute" command="%s/current/harp-mxr --ctl pause-all"/></keybind>\n' % o
-    i = s.index("  </keyboard>")
-    s = s[:i] + key + s[i:]
-    open(p + ".new", "w").write(s)
-    import xml.dom.minidom as m; m.parse(p + ".new")
-    import os; os.replace(p + ".new", p)
+# idempotent: drop our previous block, and the old single pause-all keybind written before the markers existed
+if BEGIN in s and END in s:
+    a, b = s.index(BEGIN), s.index(END) + len(END)
+    a = s.rfind("\n", 0, a) + 1
+    nl = s.find("\n", b)
+    b = nl + 1 if nl >= 0 else len(s)
+    s = s[:a] + s[b:]
+s = re.sub(r'[ \t]*<!-- HARP MXR: pause or resume both decks[^\n]*-->\n', "", s)
+s = re.sub(r'[ \t]*<keybind key="C-A-S-space"><action name="Execute" command="[^"]*harp-mxr --ctl pause-all"/></keybind>\n', "", s)
+lines = [l.strip() for l in open(keysfile).read().splitlines() if l.strip().startswith("<keybind ")]
+if not lines:   # the app could not print its keys: keep the one that always worked
+    lines = ['<keybind key="C-A-S-space"><action name="Execute" command="%s/current/harp-mxr --ctl pause-all"/></keybind>' % o]
+def norm(k):
+    # leading single capitals are modifiers, the rest is the key (modifier order and key case do not matter)
+    parts = k.split("-")
+    mods, i = set(), 0
+    while i < len(parts) - 1 and parts[i] in ("C", "A", "S", "W", "M", "H"):
+        mods.add(parts[i]); i += 1
+    return (frozenset(mods), "-".join(parts[i:]).lower())
+existing = set(norm(k.getAttribute("key")) for k in m.parseString(s).getElementsByTagName("keybind"))
+keep = []
+for l in lines:
+    k = re.search(r'key="([^"]*)"', l).group(1)
+    if norm(k) in existing:
+        print("HARP MXR keys: skipped %s (already bound elsewhere in rc.xml)" % k)
+    else:
+        keep.append(l)
+        existing.add(norm(k))
+block = "    " + BEGIN + "\n" + "".join("    %s\n" % l for l in keep) + "    " + END + "\n"
+i = s.index("  </keyboard>")
+s = s[:i] + block + s[i:]
+open(p + ".new", "w").write(s)
+m.parse(p + ".new")
+os.replace(p + ".new", p)
+print("HARP MXR keys: %d keybinds written" % len(keep))
 P
+rm -f "$KEYS"
 kill -HUP "$(pgrep -f "labwc -C $H/.config/labwc" | head -1)"; sleep 3
 
 # 4. guards: nothing that passed before may fail now

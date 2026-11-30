@@ -26,19 +26,23 @@ public sealed partial class MainForm
     private void OnDeckBrowserClick(int d, Control anchor)
     {
         if (_preview) { SetMessage("Deck browser is off in UI preview."); return; }
+        _deckBrowser ??= new DeckBrowserService(new SystemBrowserProbe(), new ProcessBrowserLauncher(),
 #if LINUX
-        // LinuxAllowBrowserLaunch=false (default): the system's browser is managed elsewhere, so BROWSER shows the stream list instead
-        if (!MixDock.Linux.LinuxSettings.AllowBrowserLaunch)
+            MixDock.Linux.XdgPaths.DataHome(MixDock.Linux.LinuxEnv.Env));
+#else
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+#endif
+        var installed = _deckBrowser.Installed();
+#if LINUX
+        if (installed.Count == 0)
         {
             Panel(d).Sources.DroppedDown = true;
-            SetMessage("Pick the playing browser tab (or any app) from the list. Each sounding tab is its own source.");
+            SetMessage("No browser found on this computer. Play something in any app and pick it under SOURCE.");
             return;
         }
-#endif
-        _deckBrowser ??= new DeckBrowserService(new SystemBrowserProbe(), new ProcessBrowserLauncher(),
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-        var installed = _deckBrowser.Installed();
+#else
         if (installed.Count == 0) { SetMessage("No Chrome, Vivaldi, Edge or Brave found. Install one to use a deck browser.", true); return; }
+#endif
         string? current = Panel(d).SelectedApp?.Name.Split('@')[0];
         var pick = BrowserDetector.Choose(installed, current);
         bool currentIsBrowser = pick != null && pick.Key.Equals(current, StringComparison.OrdinalIgnoreCase);
@@ -55,6 +59,9 @@ public sealed partial class MainForm
 
     private async Task LaunchDeckBrowserAsync(int d, BrowserInfo browser)
     {
+#if LINUX
+        await LaunchDeckBrowserLinuxAsync(d, browser);   // matches the stream by process, not by name (linux/platform/Platform/DeckBrowser.Linux.cs)
+#else
         var panel = Panel(d); string deckName = DeckName(d);
         _browserWait[d]?.Cancel();
         var cts = _browserWait[d] = new CancellationTokenSource();
@@ -96,5 +103,6 @@ public sealed partial class MainForm
             panel.SetStatus("Could not open browser");
             SetMessage($"Could not open {browser.Name} for deck {deckName}.", true);
         }
+#endif
     }
 }

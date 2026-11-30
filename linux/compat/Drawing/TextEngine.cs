@@ -6,7 +6,7 @@ namespace System.Drawing.Skia
     /// <summary>Text shaping (runs with glyph fallback), wrapping, trimming and painting shared by Graphics.DrawString and TextRenderer.</summary>
     internal static class TextEngine
     {
-        internal sealed class Run { public SKFont Font = null!; public string Text = ""; public float Width; }
+        internal sealed class Run { public SKFont Font = null!; public string Text = ""; public float Width; public bool Gap; }
         internal sealed class Line
         {
             public List<Run> Runs = new(); public float Width;
@@ -32,10 +32,27 @@ namespace System.Drawing.Skia
             foreach (var rune in s.EnumerateRunes())
             {
                 int cp = rune.Value; SKFont use = primary;
-                if (cp > 0x7F && !char.IsWhiteSpace((char)Math.Min(cp, 0xFFFF)) && tf.GetGlyph(cp) == 0)
+                if (cp > 0x7F && SpaceEm(cp) is { } em && tf.GetGlyph(cp) == 0)
                 {
-                    var fb = FontStore.Fallback(cp, f.Bold, f.Italic);
-                    if (fb != null) use = SkiaUtil.ForTypeface(fb, f.SizeInPixels);
+                    // thin / hair / narrow no-break spaces: Geist has no glyph, so give them an advance of a fraction of an em and draw nothing
+                    Flush(); cur = null;
+                    runs.Add(new Run { Font = primary, Text = rune.ToString(), Width = em * f.SizeInPixels, Gap = true });
+                    continue;
+                }
+                if (cp > 0x7F && !char.IsWhiteSpace((char)Math.Min(cp, 0xFFFF)))
+                {
+                    bool symbol = cp is >= 0x2190 and <= 0x21FF or >= 0x25A0 and <= 0x25FF;
+                    if (tf.GetGlyph(cp) == 0)
+                    {
+                        var fb = FontStore.Fallback(cp, f.Bold, f.Italic);
+                        if (fb != null) use = SkiaUtil.ForTypeface(fb, f.SizeInPixels);
+                    }
+                    else if (symbol && f.Bold)
+                    {
+                        // arrows and triangles are thin on Windows even inside bold labels: take them from the regular weight of the same family
+                        var reg = FontStore.Resolve(f.Name, false, f.Italic);
+                        if (reg.GetGlyph(cp) != 0) use = SkiaUtil.ForTypeface(reg, f.SizeInPixels);
+                    }
                 }
                 if (!ReferenceEquals(use, cur)) { Flush(); cur = use; }
                 sb.Append(rune.ToString());
@@ -43,6 +60,15 @@ namespace System.Drawing.Skia
             Flush();
             return runs;
         }
+
+        /// <summary>Advance in em for a Unicode space the bundled fonts lack (null = not such a character). Zero for zero-width characters.</summary>
+        internal static float? SpaceEm(int cp) => cp switch
+        {
+            0x2000 or 0x2002 => .5f, 0x2001 or 0x2003 => 1f, 0x2004 => 1f / 3, 0x2005 => .25f, 0x2006 => 1f / 6, 0x2007 => .55f, 0x2008 => .25f,
+            0x2009 => .2f, 0x200A => .1f, 0x202F => .2f, 0x205F => 4f / 18, 0x3000 => 1f,
+            0x200B or 0x200C or 0x200D or 0x2060 or 0xFEFF => 0f,
+            _ => null,
+        };
 
         public static float Measure(string s, Font f) { float w = 0; foreach (var r in Shape(s, f)) w += r.Width; return w; }
 
@@ -139,7 +165,7 @@ namespace System.Drawing.Skia
                 float cx = lx;
                 foreach (var r in line.Runs)
                 {
-                    c.DrawText(r.Text, cx, baseline, SKTextAlign.Left, r.Font, p);
+                    if (!r.Gap) c.DrawText(r.Text, cx, baseline, SKTextAlign.Left, r.Font, p);
                     cx += r.Width;
                 }
                 if (underline && line.Width > 0) { using var u = p.Clone(); u.StrokeWidth = Math.Max(1, f.SizeInPixels / 14f); u.Style = SKPaintStyle.Stroke; c.DrawLine(lx, baseline + 1.5f, lx + line.Width, baseline + 1.5f, u); }

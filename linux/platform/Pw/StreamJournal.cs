@@ -63,7 +63,10 @@ public static class RestorePlanner
         if (node == null || !node.IsOutputStream) return null;
         string? current = g.TargetOf(node.Id);
         if (current != null && current != e.DeckSink) return null;           // the user (or an app) changed it since: leave it alone
-        if (current == null && g.LinkedSink(node.Id)?.Name != e.DeckSink) return null;   // not on our sink: nothing to undo
+        // No target any more: leave it alone only when it already plays somewhere else. A stream that is linked nowhere is
+        // what a kill -9 leaves behind (the deck sink died with the app); it has to be sent back or it stays silent.
+        var on = g.LinkedSink(node.Id);
+        if (current == null && on != null && on.Name != e.DeckSink) return null;
         return new PwMetaCmd(node.Id, e.PrevTarget);
     }
 

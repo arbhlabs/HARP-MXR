@@ -124,6 +124,14 @@ namespace System.Windows.Forms
         internal bool CmdKey(Keys k) { var m = new Message(); return ProcessCmdKey(ref m, k); }
         internal void RaiseParentVisible() { }
         internal void RaiseHandleCreated() => OnHandleCreated(EventArgs.Empty);
+        internal bool _handleRaised;
+        /// <summary>WinForms raises HandleCreated on every control once its window exists. Controls start their timers there
+        /// (the waveform strips do), so the whole tree gets it when the form is first shown, and late additions get it on Add.</summary>
+        internal void RaiseHandleTree()
+        {
+            if (!_handleRaised) { _handleRaised = true; try { OnHandleCreated(EventArgs.Empty); } catch (Exception ex) { Application.OnThreadException(ex); } }
+            foreach (var c in _controls.Cast<Control>().ToArray()) c.RaiseHandleTree();
+        }
         internal void RaiseDragEnter(DragEventArgs e) => OnDragEnter(e);
         internal void RaiseDragDrop(DragEventArgs e) => OnDragDrop(e);
         internal void RaiseDpi(int dpi) { DeviceDpiValue = dpi; OnDpiChanged(new DpiChangedEventArgs(96, dpi)); foreach (Control c in _controls) c.RaiseDpi(dpi); }

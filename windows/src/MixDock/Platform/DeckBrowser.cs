@@ -117,12 +117,20 @@ public static class DeckBrowserCommand
     public static char DeckLetter(int deck) => deck == 0 ? 'A' : 'B';
 
     public static string ProfileDir(string localAppData, BrowserInfo browser, int deck) =>
+#if LINUX
+        // localAppData is $XDG_DATA_HOME here; one private profile per deck, never the user's own browser profile
+        Path.Combine(localAppData, "HARP-MXR", "browser", $"deck-{char.ToLowerInvariant(DeckLetter(deck))}");
+#else
         Path.Combine(localAppData, "HARP-MXR", ProfileFolder, $"{browser.Key}-deck-{DeckLetter(deck)}");
+#endif
 
     public static BrowserLaunch Build(BrowserInfo browser, int deck, string localAppData, string? startUrl = null)
     {
         string profile = ProfileDir(localAppData, browser, deck);
         var args = new List<string> { UserDataFlag + profile, "--no-first-run", "--no-default-browser-check" };
+#if LINUX
+        args.Add($"--class=harp-mxr-deck-{char.ToLowerInvariant(DeckLetter(deck))}");   // own window class, so the compositor does not group it with the user's browser
+#endif
         if (Uri.TryCreate(startUrl, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp))
             args.Add(u.AbsoluteUri);
         return new BrowserLaunch(browser.ExePath, args, profile);

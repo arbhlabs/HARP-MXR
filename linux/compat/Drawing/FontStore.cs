@@ -88,14 +88,22 @@ namespace System.Drawing.Skia
             }
         }
 
-        /// <summary>Glyph fallback for symbols the primary face lacks (gear, arrows, bullets).</summary>
+        /// <summary>Horizontal glyph scale. The Windows UI asks for "Geist Mono" and, where that is not installed, gets Consolas (advance 0.550 em); Geist
+        /// Mono advances 0.600 em, which pushed the time readouts into the card border. Condensing it to Consolas' advance keeps the layout the Windows one.
+        /// Line height is unchanged (only x is scaled).</summary>
+        public const float MonoScaleX = 0.5498f / 0.6f;
+        public static float HorizontalScale(SKTypeface tf) =>
+            string.Equals(tf.FamilyName, "Geist Mono", StringComparison.OrdinalIgnoreCase) ? MonoScaleX : 1f;
+
+        /// <summary>Glyph fallback for symbols the primary face lacks (gear, arrows, bullets). Always the regular weight: a bold system face
+        /// (DejaVu Bold) makes ◂ ▸ ▾ ✓ look heavy next to the thin Windows symbols, and bold text never asked for bold symbols.</summary>
         public static SKTypeface? Fallback(int codepoint, bool bold, bool italic)
         {
-            return Fallbacks.GetOrAdd((codepoint, Key(bold, italic)), k =>
+            return Fallbacks.GetOrAdd((codepoint, Key(false, italic)), k =>
             {
                 try
                 {
-                    return SKFontManager.Default.MatchCharacter(null, bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
+                    return SKFontManager.Default.MatchCharacter(null, SKFontStyleWeight.Normal,
                         SKFontStyleWidth.Normal, italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright, null, codepoint);
                 }
                 catch { return null; }

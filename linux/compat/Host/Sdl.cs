@@ -30,6 +30,9 @@ namespace MixDock.Compat.Host
         [DllImport(Lib)] public static extern void SDL_SetWindowMinimumSize(IntPtr win, int w, int h);
         [DllImport(Lib)] public static extern void SDL_SetWindowMaximumSize(IntPtr win, int w, int h);
         [DllImport(Lib)] public static extern void SDL_ShowWindow(IntPtr win);
+        [DllImport(Lib)] public static extern IntPtr SDL_GetRenderer(IntPtr win);
+        [DllImport(Lib)] public static extern int SDL_RenderSetViewport(IntPtr renderer, IntPtr rect);
+        [DllImport(Lib)] public static extern int SDL_DestroyWindowSurface(IntPtr win);
         [DllImport(Lib)] public static extern void SDL_HideWindow(IntPtr win);
         [DllImport(Lib)] public static extern void SDL_RaiseWindow(IntPtr win);
         [DllImport(Lib)] public static extern void SDL_MaximizeWindow(IntPtr win);

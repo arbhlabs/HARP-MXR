@@ -12,6 +12,13 @@ internal static class Program
     {
         if (args.Contains("--version")) { Console.WriteLine($"HARP//MXR {System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "1.5.0"} (linux-x64)"); return 0; }
         if (args.Contains("--help") || args.Contains("-h")) { Console.WriteLine(Usage); return 0; }
+        if (args.Contains("--print-labwc-keybinds"))
+        {
+            int ex = Array.IndexOf(args, "--exe");
+            string exe = ex >= 0 && ex + 1 < args.Length ? args[ex + 1] : Environment.ProcessPath ?? "harp-mxr";
+            Console.Out.Write(Platform.LabwcKeybinds.Print(Settings.AppConfig.Load().Hotkeys, exe, Console.Error));
+            return 0;
+        }
         int ctl = Array.IndexOf(args, "--ctl");
         if (ctl >= 0) return CtlClient.Run(args[(ctl + 1)..], Console.Out);
 
@@ -77,6 +84,7 @@ internal static class Program
       status | sources | source <a|b> <id|name> | release <a|b> | load <a|b> <file> | play|pause <a|b>
       pause-all [toggle|pause|resume] | crossfader <0..1> | master <0..1> | focus <a|b> | automix on|off | mix-now | skip
       output [sink] | action <ActionName> | raise | quit
+  harp-mxr --print-labwc-keybinds [--exe <path>]   print one labwc <keybind> per configured hotkey (AppConfig.Hotkeys; defaults without a config)
   harp-mxr --unmute-all             put every stream HARP//MXR moved back where it was, then exit
   harp-mxr --selftest | --offline   headless DSP / file-deck checks
   harp-mxr --version

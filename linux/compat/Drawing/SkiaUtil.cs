@@ -22,7 +22,7 @@ namespace System.Drawing.Skia
             return FontCache.GetOrAdd((tf.Handle, (int)Math.Round(px * 64)), k => new SKFont(tf, px)
             {
                 Subpixel = true, Edging = SKFontEdging.Antialias, Hinting = SKFontHinting.None, ForceAutoHinting = false,
-                LinearMetrics = false, Embolden = false,
+                LinearMetrics = false, Embolden = false, ScaleX = FontStore.HorizontalScale(tf),
             });
         }
 

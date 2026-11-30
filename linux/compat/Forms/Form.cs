@@ -159,7 +159,7 @@ namespace System.Windows.Forms
                 var cs = ClientSize; NonClientExtra = Size.Empty; SetBoundsInternal(0, 0, cs.Width, cs.Height);
                 win = UiWindow.Create(this);
             }
-            if (!_loaded) { _loaded = true; OnHandleCreated(EventArgs.Empty); OnLoad(EventArgs.Empty); }
+            if (!_loaded) { _loaded = true; RaiseHandleTree(); OnLoad(EventArgs.Empty); }
             _open = true; if (!Application.Forms.Contains(this)) Application.Forms.Add(this);
             base.SetVisibleCore(true);
             PerformLayout();

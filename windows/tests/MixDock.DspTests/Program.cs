@@ -1,10 +1,25 @@
 using MixDock.Audio;
 
 var count = 0;
+// A failing check is recorded and the run goes on: every section always runs and the exit code carries all failures
+// (a busy machine can fail one timing check; that must not hide the sections after it). Same checks, same thresholds.
+var failures = new List<string>();
 void Assert(bool ok, string test)
 {
-    if (!ok) throw new Exception("FAIL: " + test);
+    if (!ok) { failures.Add(test); Console.WriteLine("FAIL " + test); return; }
     Console.WriteLine("PASS " + test); count++;
+}
+void Section(string name, Action body)
+{
+    try { body(); }
+    catch (Exception ex) { failures.Add($"{name}: unhandled {ex.GetType().Name}: {ex.Message}"); Console.WriteLine($"FAIL {name}: unhandled exception: {ex}"); }
+}
+int Finish()
+{
+    if (failures.Count == 0) { Console.WriteLine($"ALL {count} TESTS PASSED"); return 0; }
+    Console.WriteLine($"{failures.Count} CHECK(S) FAILED ({count} passed):");
+    foreach (var f in failures) Console.WriteLine("  FAILED: " + f);
+    return 1;
 }
 static double Rms(float[] x)
 {
@@ -29,6 +44,8 @@ static double Level(DeckParameters p, double hz)
     dsp.Process(input, output);
     return Rms(output.AsSpan(22050).ToArray());
 }
+try
+{
 Assert(Level(new(Trim:1), 1000) > 0.1, "unity signal present");
 Assert(Level(new(LowDb:12, Trim:1), 60) > Level(new(LowDb:0, Trim:1), 60) * 2.5,
     "low shelf +12 dB boosts bass");
@@ -282,9 +299,12 @@ Assert(diagonalBlend.Left == 0 && Math.Abs(diagonalBlend.Right - .7071) < .001, 
     Assert(FxCurves.SideBlend(.1, 0) == (0, 0) && FxCurves.SideBlend(-.15, .1) == (0, 0), "FX blend: deadzone returns cleanly to dry");
 }
 
-if (args.Contains("--automix-only")) { AutoMixRenderChecks.Run((ok, name) => Assert(ok, name)); return; }
-FxRackChecks.Run(Assert, args);
-OggTests.Run((ok, name) => Assert(ok, name));
-ForwardClockChecks.Run(Assert, args.Contains("--live-clock-soak"));
-AutoMixRenderChecks.Run((ok, name) => Assert(ok, name));
-Console.WriteLine($"ALL {count} TESTS PASSED");
+}
+catch (Exception ex) { failures.Add($"core DSP checks: unhandled {ex.GetType().Name}: {ex.Message}"); Console.WriteLine($"FAIL core DSP checks: unhandled exception: {ex}"); }
+
+if (args.Contains("--automix-only")) { Section("AutoMixRenderChecks", () => AutoMixRenderChecks.Run((ok, name) => Assert(ok, name))); return Finish(); }
+Section("FxRackChecks", () => FxRackChecks.Run(Assert, args));
+Section("OggTests", () => OggTests.Run((ok, name) => Assert(ok, name)));
+Section("ForwardClockChecks", () => ForwardClockChecks.Run(Assert, args.Contains("--live-clock-soak")));
+Section("AutoMixRenderChecks", () => AutoMixRenderChecks.Run((ok, name) => Assert(ok, name)));
+return Finish();

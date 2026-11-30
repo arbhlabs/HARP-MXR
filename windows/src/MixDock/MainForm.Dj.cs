@@ -26,6 +26,11 @@ public sealed partial class MainForm
     private readonly SignalBar _signalBar=new();
     private readonly StudioButton[] _syncButtons=new StudioButton[2],_masterButtons=new StudioButton[2];
 
+#if LINUX
+    private const string AudioApiLabel = "PipeWire", BufferApiLabel = "PipeWire";   // output is pw-cat, not WASAPI
+#else
+    private const string AudioApiLabel = "Shared WASAPI", BufferApiLabel = "shared WASAPI";
+#endif
     private Label? _diagnostics;
     private ComboBox? _profiles;
 
@@ -406,7 +411,7 @@ public sealed partial class MainForm
             }
         }
         foreach(var (d,mode,b) in _modeButtons)b.Active=_padModes[d]==mode;
-        if(_diagnostics!=null&&!_diagnostics.IsDisposed)_diagnostics.Text=_engine.Timing+"\nRequested buffer: "+_engine.Profile.RequestedMs+" ms. Applies when outputs reopen.\nCallback timings are not end-to-end latency.\nShared WASAPI · Remote off · Protected apps: "+MixDock.Platform.ProtectedApps.Summary;
+        if(_diagnostics!=null&&!_diagnostics.IsDisposed)_diagnostics.Text=_engine.Timing+"\nRequested buffer: "+_engine.Profile.RequestedMs+" ms. Applies when outputs reopen.\nCallback timings are not end-to-end latency.\n"+AudioApiLabel+" · Remote off · Protected apps: "+MixDock.Platform.ProtectedApps.Summary;
     }
     private void ShowDiagnostics(){using var f=CreateDiagnostics();f.ShowDialog(this);_diagnostics=null;_profiles=null;}
     private (CheckBox Enable,StudioButton Forget,StudioButton Clear)? _memoryControls;
@@ -415,7 +420,7 @@ public sealed partial class MainForm
         var f=new Form{Text="HARP//MXR · Settings",Size=new Size(690,520),BackColor=Theme.Background,ForeColor=Theme.Text,StartPosition=FormStartPosition.CenterParent,Font=Theme.Font(10)};
         var flow=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,Padding=new Padding(20),WrapContents=false,AutoScroll=true};f.Controls.Add(flow);
         flow.Controls.Add(new Label{Text="Speakers stay in the top bar. Here: headphones for cue, buffer size, and controller.",AutoSize=false,Width=610,Height=36,ForeColor=Theme.Muted});
-        flow.Controls.Add(new Label{Text="Buffer size (shared WASAPI — applies when outputs reopen)",AutoSize=true});
+        flow.Controls.Add(new Label{Text="Buffer size ("+BufferApiLabel+" — applies when outputs reopen)",AutoSize=true});
         _profiles=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=610,DisplayMember="Name"};_profiles.Items.AddRange(LatencyProfile.All.Cast<object>().ToArray());_profiles.SelectedItem=_engine.Profile;
         _profiles.SelectionChangeCommitted+=(_,_)=>{if(_profiles.SelectedItem is LatencyProfile p){_engine.Profile=p;_config.LatencyMs=p.RequestedMs;RefreshDj();}};flow.Controls.Add(_profiles);
         _diagnostics=new Label{AutoSize=false,Size=new Size(610,110)};flow.Controls.Add(_diagnostics);RefreshDj();

@@ -160,7 +160,15 @@ namespace MixDock.Compat.Host
                 if (top < 0) continue;
                 rects[n++] = new SdlRect { X = d.X, Y = top, W = d.Width, H = bottom - top };
             }
-            if (n > 0) { Presented++; Sdl.SDL_UpdateWindowSurfaceRects(_win, ref rects[0], n); } else Skipped++;
+            if (n > 0)
+            {
+                // SDL shows the surface through a renderer whose viewport is worked out from the drawable size it saw at the
+                // resize event; on Wayland that size is still the old one then, and the picture lands (new - old height) too
+                // high. Asking for the full viewport again makes it read the size that is true now.
+                if (force) { try { var rn = Sdl.SDL_GetRenderer(_win); if (rn != IntPtr.Zero) Sdl.SDL_RenderSetViewport(rn, IntPtr.Zero); } catch (EntryPointNotFoundException) { } }
+                Presented++; Sdl.SDL_UpdateWindowSurfaceRects(_win, ref rects[0], n);
+            }
+            else Skipped++;
         }
 
         // ------------------------------------------------------------------ event pump
@@ -201,7 +209,7 @@ namespace MixDock.Compat.Host
                 case Sdl.EV_WINDOW:
                     switch (e.WinEvent)
                     {
-                        case Sdl.WE_SIZE_CHANGED: _ui.Resize(e.WinData1, e.WinData2, true); break;
+                        case Sdl.WE_SIZE_CHANGED: _forcePresent = true; _ui.Resize(e.WinData1, e.WinData2, true); break;
                         case Sdl.WE_EXPOSED: _forcePresent = true; _ui.Invalidate(new Rectangle(0, 0, _ui.Width, _ui.Height)); break;
                         case Sdl.WE_LEAVE: _ui.OnMouseLeaveWindow(); break;
                         case Sdl.WE_FOCUS_LOST: _ui.OnFocusLost(); break;

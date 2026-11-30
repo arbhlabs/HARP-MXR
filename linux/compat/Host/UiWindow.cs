@@ -129,11 +129,14 @@ namespace MixDock.Compat.Host
 
         // ------------------------------------------------------------------ invalidation + painting
         public bool NeedsPaint { get { lock (_dl) return _hasDirty; } }
+        /// <summary>Shortest time between two frames. 30 fps by default: the waveforms scroll every frame, and on a small box the
+        /// difference to 60 fps is one more CPU core. HARP_MXR_FPS=60 restores the Windows rate.</summary>
+        private static readonly int FrameMs = 1000 / Math.Clamp(int.TryParse(Environment.GetEnvironmentVariable("HARP_MXR_FPS"), out int f) ? f : 30, 5, 120);
         public int MsUntilFrame()
         {
             if (Host == null) return 0;
             long el = Stopwatch.GetTimestamp() - _lastPaint;
-            int ms = (int)(16 - el / TicksPerMs);
+            int ms = (int)(FrameMs - el / TicksPerMs);
             return ms > 0 ? ms : 0;
         }
         public void Invalidate(Rectangle r)

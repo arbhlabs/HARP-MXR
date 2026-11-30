@@ -272,6 +272,7 @@ namespace System.Windows.Forms
                 if (c._parent != null) c._parent._controls.RemoveCore(c);
                 _l.Add(c); c.SetParentInternal(_owner);
                 _owner.OnControlAdded(new ControlEventArgs(c));
+                if (_owner._handleRaised) c.RaiseHandleTree();
                 _owner.PerformLayout(c, "Parent"); _owner.Invalidate(c._bounds, false, true);
             }
             public virtual void Add(Control c, int column, int row) { Add(c); if (_owner is TableLayoutPanel t) t.SetCellPosition(c, new TableLayoutPanelCellPosition(column, row)); }
