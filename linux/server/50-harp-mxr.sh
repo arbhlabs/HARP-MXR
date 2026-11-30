@@ -25,7 +25,7 @@ echo "$(date) applying HARP MXR $V"
 T=$S/harp-mxr-$V.tar.gz
 [ -f "$T" ] && (cd "$S" && sha256sum -c --status "harp-mxr-$V.tar.gz.sha256") || { echo "$(date) FAILED: payload missing or hash mismatch"; exit 4; }
 for need in ffmpeg ffprobe pw-cat pw-dump pw-metadata wlrctl wtype; do command -v $need >/dev/null || { echo "$(date) FAILED: $need missing"; exit 4; }; done
-ldconfig -p | grep -q 'libSDL2-2.0.so.0' || { echo "$(date) FAILED: libSDL2 missing"; exit 4; }
+{ /sbin/ldconfig -p 2>/dev/null | grep -q 'libSDL2-2.0.so.0' || ls /usr/lib/*/libSDL2-2.0.so.0 >/dev/null 2>&1; } || { echo "$(date) FAILED: libSDL2 missing"; exit 4; }
 
 BASE=$(sh "$D/check.sh" screen 2>&1 | grep "^FAIL" | sort)
 mkdir -p "$B"
@@ -41,6 +41,7 @@ sudo -n install -o root -g root -m 644 $B/mixer.json $REG
 cp -p $B/rc.xml $RC
 kill -HUP "\$(pgrep -f 'labwc -C $H/.config/labwc' | head -1)"
 sudo -n rm -f $O/current
+sed -i '/^t harp-mxr /d' $D/check.sh
 echo "rolled back to the Python HARP Mixer"
 R
 chmod +x "$B/rollback.sh"
@@ -114,6 +115,6 @@ kill -HUP "$(pgrep -f "labwc -C $H/.config/labwc" | head -1)"; sleep 3
 # 4. guards: nothing that passed before may fail now
 NEW=$(sh "$D/check.sh" screen 2>&1 | grep "^FAIL" | sort | comm -13 <(printf "%s\n" "$BASE") -)
 [ -z "$NEW" ] || fail "guard: $NEW"
-grep -q '^t harp-mxr ' "$D/check.sh" || sed -i '/^t mixer-route/a t harp-mxr sh -c "test -x /opt/harp-mxr/current/harp-mxr \&\& grep -q /opt/harp-mxr/launch /etc/ubana/apps.d/mixer.json \&\& ! pgrep -f harp-hdmi/mixer/harp_mixer.py"' "$D/check.sh"
+grep -q '^t harp-mxr ' "$D/check.sh" || sed -i '/^t mixer-route/a t harp-mxr sh -c "test -x /opt/harp-mxr/current/harp-mxr \&\& grep -q /opt/harp-mxr/launch /etc/ubana/apps.d/mixer.json \&\& ! pgrep -f python3.*harp_mixer\\.py"' "$D/check.sh"
 echo "$(date) APPLIED HARP MXR $V (tile mixer -> $O/launch). Rollback: bash $B/rollback.sh"
 exit 0

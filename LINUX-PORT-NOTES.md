@@ -29,3 +29,15 @@ self-contained linux-x64 publish. Never built on the Server.
 ## Rules for shared files
 - A Windows-only file is replaced whole (same type names) from `linux/platform`, and removed from the Linux compile in `platform.props`.
 - A mixed file gets the smallest possible `#if LINUX` / `#if !LINUX` block. The Windows build and its test suites must stay green.
+
+## What the first run on HARP Server taught (2026-11-30)
+- **SDL 2 on Wayland shows a window surface through an OpenGL renderer.** There is no shared-memory path, so on a compositor without a GPU (the private test compositor) presenting runs on llvmpipe and costs more than painting. Three rules follow, all in `linux/compat/Host`: rows whose pixels did not change are not copied or presented (`SdlHost.Present`); for 700 ms after a resize every frame goes out in full and the renderer viewport is asked for again (the first frame after a maximise sat 170 px too high: the viewport was computed from the old drawable height); the frame rate is capped at 30 fps (`HARP_MXR_FPS`).
+- **Dirty rectangles stay separate** (up to 40). One union rectangle around a meter, a jog wheel and a label repainted the whole window: 14 ms per frame instead of 2.4 ms.
+- **Every control gets `HandleCreated`,** not only the form. The waveform strips start their timer there.
+- **Never pump SDL events from a second thread.** The pad reader calls `SDL_JoystickUpdate` only; `SDL_PumpEvents` from the pad thread raced the Wayland event loop on the UI thread (no pad found, one segfault).
+- **The Wayland app id comes from `getenv`,** which `Environment.SetEnvironmentVariable` does not reach: `setenv` through libc before `SDL_Init` (`SDL_VIDEO_WAYLAND_WMCLASS`).
+- **ffmpeg upmixes mono 3 dB down;** a mono file gets `pan=stereo|c0=c0|c1=c0` so it plays at the level Windows gives it.
+- **A crash leaves the stream linked nowhere or on the default output,** with our `target.object` still set. `RestorePlanner.Plan` sends it back unless it already plays on some other sink.
+- **The TV tile waits 45 s for a new window on every press.** A second start with `--notice` shows a 2 s "already open" window with the same app id and leaves the running mixer alone.
+- **Debug switches:** `HARP_MXR_UISTATS=1` (frames, paint and present time, who invalidates), `HARP_MXR_DUMP=file.png` (the painted bitmap, to tell a paint fault from a present fault), `HARP_MXR_BENCH=N`.
+- **Server scripts** (`linux/server`): `stage.sh` (PC: publish, package, copy, unpack a test copy), `e2e.sh`, `crash-test.sh`, `50-harp-mxr.sh` (install job; do not run `run-pending.sh` by hand, the Server's `harp-pending.service` picks the job up), `launch`, `vpad.py`.
