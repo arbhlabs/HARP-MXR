@@ -115,6 +115,18 @@ kill -HUP "$(pgrep -f "labwc -C $H/.config/labwc" | head -1)"; sleep 3
 # 4. guards: nothing that passed before may fail now
 NEW=$(sh "$D/check.sh" screen 2>&1 | grep "^FAIL" | sort | comm -13 <(printf "%s\n" "$BASE") -)
 [ -z "$NEW" ] || fail "guard: $NEW"
-grep -q '^t harp-mxr ' "$D/check.sh" || sed -i '/^t mixer-route/a t harp-mxr sh -c "test -x /opt/harp-mxr/current/harp-mxr \&\& grep -q /opt/harp-mxr/launch /etc/ubana/apps.d/mixer.json \&\& ! pgrep -f python3.*harp_mixer\\.py"' "$D/check.sh"
+python3 - "$D/check.sh" <<'P' || fail "guard line"
+import sys
+p = sys.argv[1]
+L = [l for l in open(p).read().split(chr(10)) if not l.startswith("t harp-mxr ")]
+# the regex is quoted and escaped so that pgrep -f cannot match this guard's own command line
+q = chr(39)
+g = 't harp-mxr sh -c "test -x /opt/harp-mxr/current/harp-mxr && grep -q /opt/harp-mxr/launch /etc/ubana/apps.d/mixer.json && ! pgrep -f ' + q + 'python3.*harp_mixer' + chr(92) + '.py' + q + '"'
+i = next((k for k, l in enumerate(L) if l.startswith("t mixer-route")), len(L) - 1)
+L.insert(i + 1, g)
+open(p, "w").write(chr(10).join(L))
+P
+sh -n "$D/check.sh" || fail "check.sh syntax"
+sh "$D/check.sh" 2>&1 | grep -q "^PASS harp-mxr" || fail "guard harp-mxr does not pass"
 echo "$(date) APPLIED HARP MXR $V (tile mixer -> $O/launch). Rollback: bash $B/rollback.sh"
 exit 0
