@@ -116,7 +116,8 @@ public static class SdlPads
 
     static void Scan()
     {
-        try { SDL_PumpEvents(); } catch { }
+        // never SDL_PumpEvents here: this runs on the pad thread and the window host pumps Wayland events on the UI thread
+        try { SDL_JoystickUpdate(); } catch { }
         for (int s = 0; s < 4; s++)
         {
             var sl = Slots[s];
@@ -158,6 +159,13 @@ public static class SdlPads
         if (slot < 0 || slot > 3 || !Init()) return (false, default);
         try
         {
+            lock (Slots) return ReadLocked(slot);   // the pad thread, the UI and the control socket all read
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or SEHException) { LastError = ex.Message; return (false, default); }
+    }
+    static (bool Ok, XInputState State) ReadLocked(int slot)
+    {
+        {
             Tick();
             var sl = Slots[slot]; if (sl == null) return (false, default);
             var st = SdlMapping.State(b => SDL_GameControllerGetButton(sl.Gc, b) != 0, a => SDL_GameControllerGetAxis(sl.Gc, a), sl.Packet);
@@ -165,7 +173,6 @@ public static class SdlPads
             st.PacketNumber = sl.Packet; sl.Last = st;
             return (true, st);
         }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or SEHException) { LastError = ex.Message; return (false, default); }
     }
 
     public static string Identity(int slot) => slot is >= 0 and < 4 ? Slots[slot]?.Id ?? "" : "";

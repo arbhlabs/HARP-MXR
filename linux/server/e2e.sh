@@ -27,7 +27,7 @@ cleanup() {
   HARP_MXR_NODE_PREFIX=$PFX XDG_CONFIG_HOME=$T/cfg XDG_DATA_HOME=$T/data "$MXR" --unmute-all >/dev/null 2>&1
   rm -rf "$T"
 }
-trap cleanup EXIT
+trap cleanup EXIT; trap 'exit 1' TERM INT HUP
 
 # --- 1. private compositor: one 1920x1080 output, same window rules as the live session
 sed 's/HDMI-A-1/HEADLESS-1/g' "$HOME/.config/labwc/rc.xml" > "$T/labwc/rc.xml"
@@ -81,7 +81,9 @@ echo "idle: rss ${IDLE_RSS} MB, cpu ${IDLE_CPU} % of one core" | tee -a "$EV/e2e
 # --- 4. live decks: both test streams picked as sources, levels must be non-zero, and they leave the null sink
 ctl sources > "$EV/sources.json"
 grep -q mxrtone_one "$EV/sources.json" && grep -q mxrtone_two "$EV/sources.json" && pass "both streams listed under SOURCE" || fail "sources list"
-ctl source a mxrtone_one >/dev/null; ctl source b mxrtone_two >/dev/null; ctl crossfader 0.5 >/dev/null; sleep 6
+ctl source a mxrtone_one >/dev/null; ctl source b mxrtone_two >/dev/null; ctl crossfader 0.5 >/dev/null
+# a live deck plays behind its look-ahead buffer (10 s by default), so the level appears after that
+for i in $(seq 30); do sleep 1; S=$(ctl status); python3 -c "import sys; sys.exit(0 if float('$(echo "$S" | jq1 decks.0.level)' or 0)>0.01 and float('$(echo "$S" | jq1 decks.1.level)' or 0)>0.01 else 1)" && break; done; echo "levels after ${i}s" >> "$EV/e2e.txt"
 S=$(ctl status); echo "$S" > "$EV/status-live.json"
 LA=$(echo "$S" | jq1 decks.0.level); LB=$(echo "$S" | jq1 decks.1.level)
 python3 -c "import sys; sys.exit(0 if float('$LA' or 0)>0.01 and float('$LB' or 0)>0.01 else 1)" && pass "live capture levels A=$LA B=$LB" || fail "live capture levels A=$LA B=$LB"
@@ -99,7 +101,7 @@ echo "mixing two live decks: rss ${MIX_RSS} MB, cpu ${MIX_CPU} % of one core" | 
 # --- 5. controller: virtual Xbox pad; crossfader, focus deck and FX must respond
 C0=$(ctl status | jq1 crossfader)
 sudo -n python3 "$HERE/vpad.py" "wait 1; tap rb; wait 0.6; axis ly -1; wait 1.2; axis ly 0; wait 0.4; axis rx 0.9; wait 1.0" > "$T/vpad.log" 2>&1 &
-sleep 4.2; S1=$(ctl status); sleep 2.2; S2=$(ctl status); wait
+VP=$!; sleep 4.2; S1=$(ctl status); sleep 2.2; S2=$(ctl status); wait $VP
 echo "$S1" > "$EV/status-pad-mid.json"; echo "$S2" > "$EV/status-pad-fx.json"
 [ "$(echo "$S1" | jq1 controller.connected)" != "0" ] && [ -n "$(echo "$S1" | jq1 controller.connected)" ] && pass "virtual Xbox pad detected" || fail "pad not detected"
 [ "$(echo "$S1" | jq1 focus | tr A-Z a-z)" = "b" ] && pass "RB focuses deck B" || fail "RB focus (focus=$(echo "$S1" | jq1 focus))"
