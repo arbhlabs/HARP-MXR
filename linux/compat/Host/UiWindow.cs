@@ -119,6 +119,7 @@ namespace MixDock.Compat.Host
             if (Root != null && (Root.Width != w || Root.Height != h)) Root.SetBoundsInternal(0, 0, w, h);
             foreach (var l in Layers.ToArray()) if (l != Root && !l.IsPopup) ClampLayer(l);
             Invalidate(new Rectangle(0, 0, w, h));
+            if (UiStats.On) Console.Error.WriteLine($"UISTATS resize {w}x{h} fromHost={fromHost} root={Root?.Bounds} client={Root?.ClientSize} children=[{string.Join("; ", (Root?.Controls.Cast<Control>() ?? Array.Empty<Control>()).Take(4).Select(c => c.GetType().Name + " " + c.Bounds + " dock=" + c.Dock))}]");
         }
         internal void ClampLayer(Control l)
         {
@@ -159,6 +160,7 @@ namespace MixDock.Compat.Host
         public void PaintNow() { if (Host == null) { TakeDirty(_frame); return; } PaintFrame(); }
         private readonly List<Rectangle> _frame = new();
 
+        private static readonly string? _dumpPath = Environment.GetEnvironmentVariable("HARP_MXR_DUMP"); private long _lastDump;
         public void PaintFrame()
         {
             if (!TakeDirty(_frame) || _frame.Count == 0) return;
@@ -169,6 +171,12 @@ namespace MixDock.Compat.Host
             long t1 = Stopwatch.GetTimestamp();
             Host.Present(_back, _frame);
             if (UiStats.On) UiStats.Frame(_frame, t1 - t0, Stopwatch.GetTimestamp() - t1);
+            // HARP_MXR_DUMP=<file.png>: the backing bitmap as painted, every 3 s (tells a paint fault from a present fault)
+            if (_dumpPath != null && Stopwatch.GetElapsedTime(_lastDump).TotalSeconds > 3)
+            {
+                _lastDump = Stopwatch.GetTimestamp();
+                try { using var img = SKImage.FromBitmap(_back); using var data = img.Encode(SKEncodedImageFormat.Png, 90); File.WriteAllBytes(_dumpPath, data.ToArray()); } catch { }
+            }
         }
 
         /// <summary>Paint every layer into the canvas, clipped to `d` (window coordinates).</summary>

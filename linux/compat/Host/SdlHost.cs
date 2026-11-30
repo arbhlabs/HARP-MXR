@@ -117,6 +117,9 @@ namespace MixDock.Compat.Host
 
         // ------------------------------------------------------------------ presentation
         /// <summary>Copy the dirty rectangles of the Skia backing bitmap into the SDL window surface and flip it.</summary>
+        private long _forceUntil;
+        /// <summary>True while every frame is presented in full (just after a resize or expose); the window keeps repainting meanwhile.</summary>
+        public bool Settling => Environment.TickCount64 < _forceUntil;
         private bool _forcePresent = true; private IntPtr _lastPixels; private int _lastW, _lastH;
         /// <summary>Frames that reached the compositor / frames whose pixels were unchanged and were dropped.</summary>
         public static long Presented, Skipped;
@@ -126,7 +129,12 @@ namespace MixDock.Compat.Host
             var surf = Sdl.SDL_GetWindowSurface(_win); if (surf == IntPtr.Zero) { Warn("SDL_GetWindowSurface failed: " + Sdl.Error()); return; }
             int sw = Marshal.ReadInt32(surf, 16), sh = Marshal.ReadInt32(surf, 20), pitch = Marshal.ReadInt32(surf, 24);
             var px = Marshal.ReadIntPtr(surf, 32);
-            bool force = _forcePresent || px != _lastPixels || sw != _lastW || sh != _lastH;   // new surface, resize, expose: everything goes out
+            // New surface, resize, expose: everything goes out, and keeps going out for a moment. The first frame SDL shows after
+            // a resize can be drawn with the old output size (seen on labwc: the picture sat 170 px too high); because unchanged
+            // frames are not presented, that wrong frame would otherwise stay on screen until something moved.
+            long now = Environment.TickCount64;
+            if (_forcePresent || px != _lastPixels || sw != _lastW || sh != _lastH) _forceUntil = now + 700;
+            bool force = now < _forceUntil;
             _forcePresent = false; _lastPixels = px; _lastW = sw; _lastH = sh;
             var fmt = Marshal.ReadIntPtr(surf, 8);
             if (px == IntPtr.Zero || fmt == IntPtr.Zero || Marshal.ReadByte(fmt, 17) != 4) { Warn("window surface not usable (pixels " + (px == IntPtr.Zero ? "null" : "ok") + ")"); return; }
@@ -159,6 +167,7 @@ namespace MixDock.Compat.Host
         /// <summary>Wait up to `waitMs` for an event (0 = just drain), then dispatch everything pending.</summary>
         public void Poll(int waitMs, UiWindow win)
         {
+            if (Settling) { waitMs = Math.Min(waitMs, 40); win.Invalidate(new Rectangle(0, 0, win.Width, win.Height)); }
             int got = waitMs > 0 ? Sdl.SDL_WaitEventTimeout(_ev, waitMs) : Sdl.SDL_PollEvent(_ev);
             int n = 0;
             while (got != 0 && n++ < 2000)
