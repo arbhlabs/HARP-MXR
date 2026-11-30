@@ -1,5 +1,7 @@
 using System.Diagnostics;
+#if !LINUX
 using Microsoft.Win32;
+#endif
 
 namespace MixDock.Platform;
 
@@ -17,6 +19,17 @@ public interface IBrowserProbe
 
 public sealed class SystemBrowserProbe : IBrowserProbe
 {
+#if LINUX
+    /// <summary>First executable called <paramref name="exeName"/> on PATH (the Linux stand-in for the registry's App Paths).</summary>
+    public string? AppPath(string exeName)
+    {
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries))
+        {
+            try { var p = Path.Combine(dir, exeName); if (File.Exists(p)) return p; } catch { }
+        }
+        return null;
+    }
+#else
     public string? AppPath(string exeName)
     {
         foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
@@ -30,12 +43,24 @@ public sealed class SystemBrowserProbe : IBrowserProbe
         }
         return null;
     }
+#endif
     public bool FileExists(string path) => File.Exists(path);
     public string? Env(string name) => Environment.GetEnvironmentVariable(name);
 }
 
 public static class BrowserDetector
 {
+#if LINUX
+    // key (also the process name), display name, executable names looked up on PATH
+    static readonly (string key, string name, string[] rel)[] Known =
+    {
+        ("chrome", "Chrome", new[] { "google-chrome", "google-chrome-stable", "chrome" }),
+        ("chromium", "Chromium", new[] { "chromium", "chromium-browser" }),
+        ("vivaldi", "Vivaldi", new[] { "vivaldi", "vivaldi-stable" }),
+        ("msedge", "Microsoft Edge", new[] { "microsoft-edge", "microsoft-edge-stable" }),
+        ("brave", "Brave", new[] { "brave-browser", "brave" }),
+    };
+#else
     // key (also the process name without .exe), display name, relative install paths
     static readonly (string key, string name, string[] rel)[] Known =
     {
@@ -44,6 +69,7 @@ public static class BrowserDetector
         ("msedge", "Microsoft Edge", new[] { @"Microsoft\Edge\Application\msedge.exe" }),
         ("brave", "Brave", new[] { @"BraveSoftware\Brave-Browser\Application\brave.exe" }),
     };
+#endif
 
     public static bool IsChromium(string processName) =>
         Known.Any(k => k.key.Equals(processName, StringComparison.OrdinalIgnoreCase));
@@ -51,6 +77,15 @@ public static class BrowserDetector
     /// <summary>Installed Chromium browsers in a fixed order: Chrome, Vivaldi, Edge, Brave.</summary>
     public static List<BrowserInfo> Detect(IBrowserProbe probe)
     {
+#if LINUX
+        var found = new List<BrowserInfo>();
+        foreach (var (key, name, rel) in Known)
+        {
+            foreach (var exeName in rel)
+                if (probe.AppPath(exeName) is { } p && probe.FileExists(p)) { found.Add(new BrowserInfo(key, name, p)); break; }
+        }
+        return found;
+#else
         var roots = new[] { probe.Env("ProgramFiles"), probe.Env("ProgramFiles(x86)"), probe.Env("LocalAppData") }
             .Where(r => !string.IsNullOrEmpty(r)).Select(r => r!).ToList();
         var found = new List<BrowserInfo>();
@@ -62,6 +97,7 @@ public static class BrowserDetector
             if (exe != null) found.Add(new BrowserInfo(key, name, exe));
         }
         return found;
+#endif
     }
 
     /// <summary>The deck's current source if it is Chromium and installed, else the first one found.</summary>
@@ -103,6 +139,9 @@ public static class DeckBrowserCommand
         if (i < 0) return null;
         string rest = commandLine[(i + UserDataFlag.Length)..];
         if (rest.StartsWith('"')) rest = rest[1..];
+#if LINUX
+        rest = rest.Replace('/', '\\');   // the search below is written with Windows separators
+#endif
         int m = rest.IndexOf(@"\HARP-MXR\" + ProfileFolder + @"\", StringComparison.OrdinalIgnoreCase);
         if (m < 0) return null;
         string leaf = rest[(m + (@"\HARP-MXR\" + ProfileFolder + @"\").Length)..];

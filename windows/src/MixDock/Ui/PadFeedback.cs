@@ -18,7 +18,11 @@ internal static class ConsoleMotion
             long now = Environment.TickCount64;
             if (now >= _refreshAt)
             {
+#if LINUX
+                _enabled = true;   // no per-user "animations off" switch to read on Linux
+#else
                 _enabled = SystemParametersInfo(0x1042, 0, out int value, 0) && value != 0;
+#endif
                 _refreshAt = now + 1000;
             }
             return _enabled;

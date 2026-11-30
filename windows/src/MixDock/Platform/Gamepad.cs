@@ -101,10 +101,12 @@ public static class Gamepad
 {
     public const double StickDeadzone = 0.15;   // radial, per stick
     public const double TriggerDeadzone = 0.08;
+#if !LINUX
     [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState", ExactSpelling = true)]
     private static extern uint GetStateNative(uint index, out XInputState state);
     [DllImport("xinput1_4.dll", EntryPoint = "XInputSetState", ExactSpelling = true)]
     private static extern uint SetStateNative(uint index, ref XInputVibration vib);
+#endif
 
     // ---- two controllers: every connected XInput slot is read; each role (mixer, FX pad) owns at most one slot and keeps it
     // until that pad disconnects, so unplugging one never re-routes the other. Assignment is by device identity (VID:PID).
@@ -118,6 +120,10 @@ public static class Gamepad
     /// <summary>Reads controller identity for a slot ("VID:PID"); replaceable in tests.</summary>
     public static Func<int, string> IdentitySource = SlotIdentity;
 
+#if LINUX
+    /// <summary>"VID:PID" of a pad slot (SDL GameController); "" when unknown.</summary>
+    public static string SlotIdentity(int slot) => MixDock.Linux.SdlPads.Identity(slot);
+#else
     [StructLayout(LayoutKind.Sequential)]
     private struct CapabilitiesEx
     {
@@ -133,14 +139,19 @@ public static class Gamepad
         try { return GetCapabilitiesEx(1, (uint)slot, 0, out var c) == 0 ? $"{c.VendorId:X4}:{c.ProductId:X4}" : ""; }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return ""; }
     }
+#endif
     /// <summary>Extra (non-XInput) buttons of a slot; set by the app (Windows.Gaming.Input), null = none.</summary>
     public static Func<int, string, PadButton, PadButton>? ExtraSource;
     /// <summary>XInput reader; replaceable in tests (slot, out state) → connected.</summary>
+#if LINUX
+    public static Func<int, (bool Ok, XInputState State)> StateSource = slot => MixDock.Linux.SdlPads.Read(slot);
+#else
     public static Func<int, (bool Ok, XInputState State)> StateSource = slot =>
     {
         try { return (GetStateNative((uint)slot, out var s) == 0, s); }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return (false, default); }
     };
+#endif
 
     public static int Slot => SlotOf(PadRole.Mixer);
     public static int SlotOf(PadRole role) => Array.IndexOf(_roles, (int)role);
@@ -211,7 +222,11 @@ public static class Gamepad
         try
         {
             var v = new XInputVibration { Left = (ushort)(Math.Clamp(left, 0, 1) * 65535), Right = (ushort)(Math.Clamp(right, 0, 1) * 65535) };
+#if LINUX
+            MixDock.Linux.SdlPads.Rumble(slot, v.Left, v.Right);
+#else
             SetStateNative((uint)slot, ref v);
+#endif
         }
         catch { }
     }

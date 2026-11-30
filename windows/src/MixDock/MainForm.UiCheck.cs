@@ -151,10 +151,13 @@ public sealed partial class MainForm
             {
                 // Exercise the real WinForms DPI-change handler on this transparent offscreen window only.
                 // Windows monitor settings and all other windows remain untouched.
-                int dpi=density*96/100;IntPtr rect=System.Runtime.InteropServices.Marshal.AllocHGlobal(16);
+                int dpi=density*96/100;
+#if !LINUX   // WM_DPICHANGED is a Win32 message; the Linux host scales through the compat layer
+                IntPtr rect=System.Runtime.InteropServices.Marshal.AllocHGlobal(16);
                 try{System.Runtime.InteropServices.Marshal.StructureToPtr(new DpiRect{Left=-20000,Top=-20000,Right=-20000+size.Width,Bottom=-20000+size.Height},rect,false);SendMessage(Handle,0x02E0,(IntPtr)((dpi<<16)|dpi),rect);}
                 finally{System.Runtime.InteropServices.Marshal.FreeHGlobal(rect);}
                 Check(DeviceDpi==dpi,$"WinForms handles WM_DPICHANGED to {dpi} DPI ({density}%)");
+#endif
                 ClientSize=size;_dj!.PerformLayout();RefreshDj();_waves.Frame();Application.DoEvents();
                 var bounds=new List<object>();bool contained=true;
                 foreach(Control c in _dj.Controls)

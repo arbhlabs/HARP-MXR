@@ -160,7 +160,11 @@ public sealed class FxOverlay : Control
     private static bool SystemAnimations()
     {
         long now = Environment.TickCount64;
+#if LINUX
+        _anim = true;   // no per-user "animations off" switch to read on Linux
+#else
         if (now >= _animAt) { _anim = !SystemParametersInfo(0x1042, 0, out int v, 0) || v != 0; _animAt = now + 1000; }
+#endif
         return _anim;
     }
 

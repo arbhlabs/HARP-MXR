@@ -73,15 +73,19 @@ public sealed class MidiService : IDisposable
     public void PostIncoming(MidiEvent e) { if (_in.Count < MaxQueue) _in.Enqueue(e); }
     public Func<MidiEvent?>? Receiver;
 
+#if !LINUX
     [DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint ms);
     [DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint ms);
     private bool _timerRaised;
+#endif
 
     public MidiService(IMidiPort? port, string status)
     {
         _port = port; Status = status;
+#if !LINUX
         // 1 ms timer resolution so due times and the clock are not rounded to Windows' 15.6 ms default tick
         if (port != null) try { _timerRaised = timeBeginPeriod(1) == 0; } catch { }
+#endif
         _thread = new Thread(Run) { IsBackground = true, Name = "HARP-MXR MIDI", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
     }
@@ -139,7 +143,9 @@ public sealed class MidiService : IDisposable
         try { Pump(long.MaxValue); } catch { }      // flush what is still queued (e.g. all-notes-off)
         try { _port?.Dispose(); } catch { }
         _port = null;
+#if !LINUX
         if (_timerRaised) { _timerRaised = false; try { timeEndPeriod(1); } catch { } }
+#endif
     }
 }
 
@@ -148,6 +154,19 @@ public static class MidiPorts
 {
     public const string PortName = "HARP MXR";
 
+#if LINUX
+    /// <summary>ALSA sequencer: a client "HARP MXR" with an output port (notes, 24 ppqn clock) and an input port (DAW pad lights / learn).
+    /// Any failure degrades to "MIDI: no virtual port".</summary>
+    public static MidiService Open(string? preferredOut, Func<IMidiPort?>? virtualFactory = null, Func<string?, IMidiPort?>? winmmFactory = null)
+    {
+        IMidiPort? p = null;
+        try { p = (virtualFactory ?? (() => MixDock.Linux.AlsaMidiPort.TryCreate(preferredOut)))(); } catch { p = null; }
+        return new MidiService(p, p != null ? $"MIDI: {p.Name} (ALSA sequencer)" : "MIDI: no virtual port");
+    }
+    public static string[] OutputNames() { try { return MixDock.Linux.AlsaMidiPort.PortNames(writable: true); } catch { return Array.Empty<string>(); } }
+    public static string[] InputNames() { try { return MixDock.Linux.AlsaMidiPort.PortNames(writable: false); } catch { return Array.Empty<string>(); } }
+}
+#else
     public static MidiService Open(string? preferredOut, Func<IMidiPort?>? virtualFactory = null, Func<string?, IMidiPort?>? winmmFactory = null)
     {
         IMidiPort? p = null; string status;
@@ -164,6 +183,9 @@ public static class MidiPorts
     public static string[] OutputNames() { try { return WinmmOut.Names(); } catch { return Array.Empty<string>(); } }
     public static string[] InputNames() { try { return WinmmIn.Names(); } catch { return Array.Empty<string>(); } }
 }
+#endif
+
+#if !LINUX
 
 /// <summary>Virtual MIDI port from the Tobias Erichsen teVirtualMIDI SDK DLL. Only used when the DLL (installed with loopMIDI / rtpMIDI) is present.</summary>
 public sealed class TeVirtualMidi : IMidiPort
@@ -296,3 +318,4 @@ public sealed class WinmmIn : IDisposable
     }
     public void Dispose() { var h = _h; _h = IntPtr.Zero; if (h != IntPtr.Zero) try { midiInStop(h); midiInClose(h); } catch { } }
 }
+#endif

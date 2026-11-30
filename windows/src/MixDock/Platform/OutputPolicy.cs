@@ -16,6 +16,11 @@ public static class OutputPolicy
     {
         if (string.IsNullOrWhiteSpace(name)) return true;
         string n = name.ToLowerInvariant();
+#if LINUX
+        // our own virtual deck sinks ("HARP MXR deck A") are never an output; with HARP_MXR_OUTPUT the only offered sink is the forced one
+        if (n.Contains("mxr deck")) return true;
+        if (MixDock.Linux.LinuxEnv.ForcedOutput != null) return false;
+#endif
         return n.Contains("cable") || n.Contains("steam streaming") || n.Contains("voicemeeter") || n.Contains("virtual")
             || n.Contains("vb-audio") || n.Contains("fxsound");
     }

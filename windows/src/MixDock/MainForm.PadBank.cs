@@ -29,7 +29,11 @@ public sealed partial class MainForm
     private int _inv; private Voicing _voicing = Voicing.Close;
     private string _lastChordText = "";
     private bool _lbWas;
+#if LINUX
+    private MidiService? _midi; private IDisposable? _midiIn;   // ALSA: input rides on the same sequencer client as the output port
+#else
     private MidiService? _midi; private WinmmIn? _midiIn;
+#endif
     private double _midiFx;
     private readonly int[] _lastCc = { -1, -1, -1, -1, -1, -1 };
     private readonly float[] _padLv = new float[4];
@@ -113,9 +117,14 @@ public sealed partial class MainForm
             if (!_config.MidiEnabled) { _midi = new MidiService(null, "MIDI: off"); return; }
             _midi = MidiPorts.Open(_config.MidiOutPort);
             _midi.ClockEnabled = _config.MidiClock;
+#if LINUX
+            if (_midi.Port is MixDock.Linux.AlsaMidiPort alsa) { _midi.Receiver = alsa.Receive; alsa.ConnectInput(_config.MidiInPort); }
+            Log.Write(_midi.Status);
+#else
             if (_midi.Port is TeVirtualMidi te) _midi.Receiver = () => te.Receive();
             _midiIn = WinmmIn.TryOpen(_midi, _config.MidiInPort);
             Log.Write(_midi.Status + (_midiIn != null ? $"; input {_midiIn.Name}" : ""));
+#endif
         }
         catch (Exception ex) { Log.Write("MIDI start: " + ex.Message); _midi = new MidiService(null, "MIDI: no virtual port"); }
     }

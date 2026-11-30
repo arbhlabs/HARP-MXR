@@ -1,1 +1,9 @@
-<Project><ItemGroup></ItemGroup></Project>
+<Project>
+  <!-- linux/compat: System.Windows.Forms + System.Drawing subset on SkiaSharp, SDL2 host (P/Invoke, no package). -->
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="3.119.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="3.119.0" />
+    <Content Include="$(MSBuildThisFileDirectory)Fonts/*.ttf;$(MSBuildThisFileDirectory)Fonts/OFL.txt" Link="Fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

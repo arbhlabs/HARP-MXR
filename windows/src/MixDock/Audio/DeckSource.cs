@@ -1,17 +1,21 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
 using NAudio.Wave;
+#if !LINUX
 using NAudio.CoreAudioApi;
+#endif
 
 namespace MixDock.Audio;
 
-public sealed class DeckSource : IAsyncDisposable, ISyncDeck
+public sealed partial class DeckSource : IAsyncDisposable, ISyncDeck
 {
     /// <summary>Everything captured, by absolute frame (beat grids, continuous sync and slip all read from here).</summary>
     public readonly SampleHistory History = new();
     BpmDetector ISyncDeck.Bpm => Bpm;
     bool ISyncDeck.Active => ActivePid != null;
+#if !LINUX
     private WasapiRecorder? _recorder;
+#endif
     private readonly SampleRing _ring;
     private readonly DeckDsp _dsp;
     public int? ActivePid { get; private set; }
@@ -37,6 +41,7 @@ public sealed class DeckSource : IAsyncDisposable, ISyncDeck
     private volatile bool _frozen;
     /// <summary>Live deck paused in MixDock: captured audio is dropped until resume (pairs with DeckReader.Frozen).</summary>
     public bool Frozen { get => _frozen; set => _frozen = value; }
+#if !LINUX   // Linux: StartAsync(streamNodeId) in linux/platform/Audio/DeckSource.Linux.cs (PipeWire per-stream capture)
     public async Task StartAsync(int pid)
     {
         if (pid <= 0 || pid == Environment.ProcessId) throw new ArgumentException("Invalid target process");
@@ -64,15 +69,23 @@ public sealed class DeckSource : IAsyncDisposable, ISyncDeck
     {
         // NAudio zero-copy buffer is only valid in this callback. Output is copied into ring.
         if (bytes.Length < 8 || bytes.Length % 8 != 0) return;
-        ReadOnlySpan<float> samples = MemoryMarshal.Cast<byte, float>(bytes);
-        Interlocked.Add(ref _bytes, bytes.Length);
-        if ((flags & AudioClientBufferFlags.DataDiscontinuity) != 0) Interlocked.Increment(ref _discont);
-        if ((flags & AudioClientBufferFlags.Silent) != 0) Interlocked.Increment(ref _silent);
+        Ingest(MemoryMarshal.Cast<byte, float>(bytes), (flags & AudioClientBufferFlags.DataDiscontinuity) != 0, (flags & AudioClientBufferFlags.Silent) != 0);
+    }
+#endif
+
+    /// <summary>Shared capture path (Windows loopback callback, Linux PipeWire reader): raw interleaved float stereo into the ring,
+    /// history, BPM detector and waveform.</summary>
+    internal void Ingest(ReadOnlySpan<float> samples, bool discontinuity, bool silent)
+    {
+        if (samples.Length < 2) { if (discontinuity) Interlocked.Increment(ref _discont); return; }
+        Interlocked.Add(ref _bytes, samples.Length * 4L);
+        if (discontinuity) Interlocked.Increment(ref _discont);
+        if (silent) Interlocked.Increment(ref _silent);
         float rp = 0; foreach (var f in samples) { float a = Math.Abs(f); if (a > rp) rp = a; }
         int cur;
         do { cur = Volatile.Read(ref _rawPeakBits); if (BitConverter.Int32BitsToSingle(cur) >= rp) break; }
         while (Interlocked.CompareExchange(ref _rawPeakBits, BitConverter.SingleToInt32Bits(rp), cur) != cur);
-        if (rp > .001f && (flags & AudioClientBufferFlags.Silent) == 0 && Interlocked.Read(ref _resumeRequested) != 0)
+        if (rp > .001f && !silent && Interlocked.Read(ref _resumeRequested) != 0)
         {
             long requested = Interlocked.Exchange(ref _resumeRequested, 0);
             long elapsed = Environment.TickCount64 - requested;
@@ -195,6 +208,10 @@ public sealed class DeckSource : IAsyncDisposable, ISyncDeck
         CancelResumeMeasurement();
         Interlocked.Exchange(ref _resumeLatencyMs, 0);
         await StopFileAsync();
+#if LINUX
+        ActivePid = null;
+        await StopLiveAsync();
+#else
         var old = _recorder;
         _recorder = null;
         ActivePid = null;
@@ -203,6 +220,7 @@ public sealed class DeckSource : IAsyncDisposable, ISyncDeck
             old.DataAvailable -= OnAudio;
             await old.DisposeAsync();
         }
+#endif
         _ring.Clear();
         Bpm.Reset();
         Wave.Reset();
