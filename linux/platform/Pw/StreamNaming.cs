@@ -31,6 +31,8 @@ public static class StreamNaming
     public static bool Excluded(PwNode n, int ownPid, IReadOnlyCollection<string> neverCapture, Func<string?, bool>? isProtected = null)
     {
         if (LinuxEnv.IsOwnNodeName(n.Name)) return true;
+        // 2026-12-26: the TV equalizer's own output stream (harp_eq.out -> harp_hdmi) is the TV's sound, not a source: capturing it loops the mix into itself
+        if (string.Equals(n.Name, "harp_eq.out", StringComparison.OrdinalIgnoreCase)) return true;
         if (ownPid > 0 && n.ProcessId == ownPid) return true;
         if (string.Equals(n.AppName, "HARP MXR", StringComparison.OrdinalIgnoreCase) || string.Equals(n.AppName, "HARP//MXR", StringComparison.OrdinalIgnoreCase)) return true;
         foreach (var bad in neverCapture)

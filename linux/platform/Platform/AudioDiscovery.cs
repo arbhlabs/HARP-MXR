@@ -31,12 +31,14 @@ public static class AudioDiscovery
         return sinks.Select(s => new OutputEndpoint(s.Name, s.Friendly)).OrderBy(d => d.Name).ToList();
     }
 
-    /// <summary>harp_hdmi when present (HARP Server), else PipeWire's default sink, else the first real sink. HARP_MXR_OUTPUT overrides all.</summary>
+    /// <summary>harp_eq when present (HARP Server: the TV equalizer in front of the TV sound, so the mix stays equalized), else
+    /// harp_hdmi, else PipeWire's default sink, else the first real sink. HARP_MXR_OUTPUT overrides all.</summary>
     public static string? DefaultOutputId() => DefaultOutputId(PwGraph.Snapshot());
     public static string? DefaultOutputId(PwGraph g)
     {
         if (LinuxEnv.ForcedOutput is { } f) return f;
         var real = g.Sinks.Where(s => !LinuxEnv.IsOwnNodeName(s.Name)).ToList();
+        if (real.Any(s => s.Name == "harp_eq")) return "harp_eq";   // 2026-12-26: mixed sound goes back through the TV equalizer
         if (real.Any(s => s.Name == "harp_hdmi")) return "harp_hdmi";
         if (g.DefaultSink != null && real.Any(s => s.Name == g.DefaultSink)) return g.DefaultSink;
         return real.FirstOrDefault()?.Name;

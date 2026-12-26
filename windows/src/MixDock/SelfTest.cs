@@ -242,6 +242,22 @@ public static class SelfTest
         cm.Blend = 1; mm.CueRingA.Write(chunk); mm.MasterTap.Write(chunk.Select(v => v * 0.5f).ToArray()); cm.Read(co);
         float c1 = co.Max(Math.Abs);
         P($"[cue] blend 0 (cue only) peak {c0:F2}; blend 1 (master only) peak {c1:F2}  {(c0 > 0.15f && c1 > 0.05f && c1 < c0 ? "OK" : "FAIL")}");
+#if LINUX
+        // 2026-12-26 HARP Server: the mixer outputs through the TV equalizer (harp_eq), never straight to harp_hdmi, and the
+        // equalizer's own output stream (harp_eq.out) is never offered as a deck source
+        var g = MixDock.Linux.PwGraph.Parse("[" +
+            "{\"id\":1,\"type\":\"PipeWire:Interface:Node\",\"info\":{\"props\":{\"node.name\":\"harp_eq\",\"media.class\":\"Audio/Sink\",\"node.description\":\"HARP TV Equalizer\"}}}," +
+            "{\"id\":2,\"type\":\"PipeWire:Interface:Node\",\"info\":{\"props\":{\"node.name\":\"harp_hdmi\",\"media.class\":\"Audio/Sink\"}}}," +
+            "{\"id\":3,\"type\":\"PipeWire:Interface:Metadata\",\"props\":{\"metadata.name\":\"default\"},\"metadata\":[{\"subject\":0,\"key\":\"default.audio.sink\",\"value\":{\"name\":\"harp_hdmi\"}}]}," +
+            "{\"id\":4,\"type\":\"PipeWire:Interface:Node\",\"info\":{\"props\":{\"node.name\":\"harp_eq.out\",\"media.class\":\"Stream/Output/Audio\",\"media.name\":\"TV equalizer\"}}}]");
+        string pick = Environment.GetEnvironmentVariable("HARP_MXR_OUTPUT") is { Length: > 0 } ? "(forced)" : MixDock.Platform.AudioDiscovery.DefaultOutputId(g) ?? "(none)";
+        bool forced = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("HARP_MXR_OUTPUT"));
+        P($"[output] HARP Server default output {pick} (expect harp_eq)  {(forced || pick == "harp_eq" ? "OK" : "FAIL")}");
+        var g2 = MixDock.Linux.PwGraph.Parse("[{\"id\":2,\"type\":\"PipeWire:Interface:Node\",\"info\":{\"props\":{\"node.name\":\"harp_hdmi\",\"media.class\":\"Audio/Sink\"}}}]");
+        string pick2 = forced ? "(forced)" : MixDock.Platform.AudioDiscovery.DefaultOutputId(g2) ?? "(none)";
+        P($"[output] no equalizer: default output {pick2} (expect harp_hdmi)  {(forced || pick2 == "harp_hdmi" ? "OK" : "FAIL")}");
+        P($"[source] equalizer output stream harp_eq.out excluded from the source list  {(MixDock.Linux.StreamNaming.Excluded(g.ById(4)!, 12345, Array.Empty<string>()) ? "OK" : "FAIL")}");
+#endif
     }
 
     public static async Task<int> Run(string[] args)
