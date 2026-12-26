@@ -8,6 +8,7 @@
     <Compile Include="../../src/MixDock/Audio/ChordTheory.cs" Link="Audio/ChordTheory.cs" />
     <Compile Include="../../src/MixDock/Audio/KeyDetector.cs" Link="Audio/KeyDetector.cs" />
     <Compile Include="../../src/MixDock/Platform/Gamepad.cs" Link="Platform/Gamepad.cs" />
+    <Compile Include="../../src/MixDock/Platform/MotionFx.cs" Link="Platform/MotionFx.cs" />
     <Compile Include="../../src/MixDock/Platform/PadLogic.cs" Link="Platform/PadLogic.cs" />
     <Compile Include="../../src/MixDock/Platform/PadMapper.cs" Link="Platform/PadMapper.cs" />
     <Compile Include="../../src/MixDock/Platform/ActionCatalog.cs" Link="Platform/ActionCatalog.cs" />

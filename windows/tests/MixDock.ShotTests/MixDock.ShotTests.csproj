@@ -13,6 +13,7 @@
     <Compile Include="../../src/MixDock/Ui/PadOverlay.cs" Link="Ui/PadOverlay.cs" />
     <Compile Include="../../src/MixDock/Ui/MidiSettingsForm.cs" Link="Ui/MidiSettingsForm.cs" />
     <Compile Include="../../src/MixDock/Platform/Gamepad.cs" Link="Platform/Gamepad.cs" />
+    <Compile Include="../../src/MixDock/Platform/MotionFx.cs" Link="Platform/MotionFx.cs" />
     <Compile Include="../../src/MixDock/Platform/PadLogic.cs" Link="Platform/PadLogic.cs" />
     <Compile Include="../../src/MixDock/Platform/ActionCatalog.cs" Link="Platform/ActionCatalog.cs" />
     <Compile Include="../../src/MixDock/Platform/PadMapper.cs" Link="Platform/PadMapper.cs" />
