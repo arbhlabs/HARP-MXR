@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-    <key>CFBundleName</key><string>MixDock</string>
+    <key>CFBundleName</key><string>HARP MXR</string>
     <key>CFBundleDisplayName</key><string>HARP//MXR</string>
     <key>CFBundleIdentifier</key><string>com.arbhlabs.mixdock</string>
     <key>CFBundleExecutable</key><string>MixDock</string>
@@ -16,7 +16,7 @@
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
-    <key>NSAudioCaptureUsageDescription</key><string>MixDock plays Spotify or a browser through its decks so you can EQ, filter and crossfade them. Nothing is recorded or saved.</string>
-    <key>NSBluetoothAlwaysUsageDescription</key><string>MixDock uses your Bluetooth game controller to mix.</string>
+    <key>NSAudioCaptureUsageDescription</key><string>HARP//MXR plays Spotify or a browser through its decks so you can EQ, filter and crossfade them. Nothing is recorded or saved.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key><string>HARP//MXR uses your Bluetooth game controller to mix.</string>
 </dict>
 </plist>

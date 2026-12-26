@@ -16,7 +16,7 @@ enum AppAudioError: LocalizedError {
         switch self {
         case .unsupported: return "Live app audio needs macOS 14.4 or newer. Song files work on this Mac."
         case .noProcess: return "That app is not playing sound any more."
-        case .status(let what, let s): return "\(what) failed (\(s)). Allow MixDock in System Settings › Privacy & Security › Screen & System Audio Recording, then try again."
+        case .status(let what, let s): return "\(what) failed (\(s)). Allow HARP//MXR in System Settings › Privacy & Security › Screen & System Audio Recording, then try again."
         }
     }
 }
@@ -55,7 +55,7 @@ enum AudioHW {
 enum AppAudioList {
     static var supported: Bool { if #available(macOS 14.4, *) { return true } else { return false } }
 
-    /// Apps with sound playing right now, MixDock itself excluded.
+    /// Apps with sound playing right now, HARP//MXR itself excluded.
     static func playing() -> [AudioApp] {
         guard #available(macOS 14.4, *) else { return [] }
         let me = Bundle.main.bundleIdentifier ?? "com.arbhlabs.mixdock"
@@ -95,7 +95,7 @@ final class AppAudioTap {
 
         guard let outUID = AudioHW.defaultOutputUID else { stop(); throw AppAudioError.status("Finding the output", -1) }
         let agg: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "MixDock tap",
+            kAudioAggregateDeviceNameKey: "HARP MXR tap",
             kAudioAggregateDeviceUIDKey: "com.arbhlabs.mixdock.tap.\(UUID().uuidString)",
             kAudioAggregateDeviceMainSubDeviceKey: outUID,
             kAudioAggregateDeviceIsPrivateKey: true,

@@ -166,7 +166,7 @@ final class Console: ObservableObject {
             var s = decks[d]
             s.title = app.name; s.source = app.bundleID; s.isLive = true; s.isFile = false; s.peaks = []; s.bpm = 0; s.time = "LIVE"; s.loopOn = false
             decks[d] = s
-            say("\(app.name) now plays through MixDock (its own sound is muted until you release it).")
+            say("\(app.name) now plays through HARP//MXR (its own sound is muted until you release it).")
         } catch { say(error.localizedDescription) }
     }
 

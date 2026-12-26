@@ -1,14 +1,15 @@
 #!/bin/bash
-# Builds a universal (Apple silicon + Intel) MixDock.app and a drag-to-Applications MixDock.dmg in dist/.
+# Builds a universal (Apple silicon + Intel) HARP MXR.app and a drag-to-Applications HARP-MXR.dmg in dist/
+# (plus dist/MixDock.dmg, the file name the GitHub release workflow uploads).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="${VERSION:-1.0.0}"
+VERSION="${VERSION:-1.5.5}"
 
 swift build -c release --arch arm64 --arch x86_64
 BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/MixDock"
 
 rm -rf dist
-APP=dist/MixDock.app
+APP="dist/HARP MXR.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/MixDock"
 chmod +x "$APP/Contents/MacOS/MixDock"
@@ -34,6 +35,7 @@ mkdir -p dist/dmg
 cp -R "$APP" dist/dmg/
 ln -s /Applications dist/dmg/Applications
 cp packaging/FIRST-OPEN.txt "dist/dmg/First open - read me.txt"
-hdiutil create -volname "HARP MXR" -srcfolder dist/dmg -ov -format UDZO dist/MixDock.dmg
+hdiutil create -volname "HARP MXR" -srcfolder dist/dmg -ov -format UDZO dist/HARP-MXR.dmg
+cp dist/HARP-MXR.dmg dist/MixDock.dmg   # release workflow picks up this name
 rm -rf dist/dmg
-echo "Built dist/MixDock.dmg ($VERSION)"
+echo "Built dist/HARP-MXR.dmg and dist/MixDock.dmg ($VERSION)"

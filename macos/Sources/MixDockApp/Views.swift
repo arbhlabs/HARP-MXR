@@ -2,19 +2,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 import MixDockCore
 
-enum Theme {
-    static let bg = Color(red: 0.063, green: 0.071, blue: 0.078)
-    static let surface = Color(red: 0.098, green: 0.110, blue: 0.118)
-    static let raised = Color(red: 0.133, green: 0.145, blue: 0.157)
-    static let edge = Color(red: 0.19, green: 0.21, blue: 0.22)
-    static let text = Color(red: 0.925, green: 0.94, blue: 0.97)
-    static let muted = Color(red: 0.6, green: 0.65, blue: 0.725)
-    static let cyan = Color(red: 0.275, green: 0.847, blue: 0.89)
-    static let amber = Color(red: 0.96, green: 0.65, blue: 0.137)
-    static let red = Color(red: 0.97, green: 0.41, blue: 0.455)
-    static func accent(_ d: Int) -> Color { d == 0 ? cyan : amber }
-}
-
 struct ConsoleView: View {
     @EnvironmentObject var c: Console
     @State private var showPad = false
@@ -25,57 +12,102 @@ struct ConsoleView: View {
             topBar
             HStack(alignment: .top, spacing: 10) {
                 DeckView(d: 0)
-                MixerView().frame(width: 220)
+                MixerView().frame(width: 232)
                 DeckView(d: 1)
             }
-            Text(c.message).font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
+            statusBar
         }
-        .padding(12)
-        .background(Theme.bg)
+        .padding(.horizontal, 14)
+        .padding(.top, 34)
+        .padding(.bottom, 12)
+        .background(backdrop)
         .foregroundStyle(Theme.text)
         .sheet(isPresented: $showPad) { PadMapView().environmentObject(c) }
         .sheet(isPresented: $showMIDI) { MIDIView().environmentObject(c) }
-        .alert("MixDock Audio Notice", isPresented: Binding(get: { c.startupAlert != nil }, set: { if !$0 { c.startupAlert = nil } })) {
+        .alert("HARP//MXR Audio Notice", isPresented: Binding(get: { c.startupAlert != nil }, set: { if !$0 { c.startupAlert = nil } })) {
             Button("OK") { c.startupAlert = nil }
         } message: {
             Text(c.startupAlert ?? "")
         }
     }
 
+    private var backdrop: some View {
+        ZStack {
+            Theme.bg
+            RadialGradient(colors: [Theme.orange.opacity(0.11), Color.clear], center: .topLeading, startRadius: 0, endRadius: 560)
+            RadialGradient(colors: [Theme.cyan.opacity(0.05), Color.clear], center: .bottomTrailing, startRadius: 0, endRadius: 560)
+            VStack(spacing: 0) {
+                Rectangle()
+                    .fill(LinearGradient(colors: [Color.clear, Theme.orange.opacity(0.55), Theme.amber.opacity(0.55), Color.clear], startPoint: .leading, endPoint: .trailing))
+                    .frame(height: 1)
+                Spacer(minLength: 0)
+            }
+        }
+        .ignoresSafeArea()
+    }
+
     private var topBar: some View {
         HStack(spacing: 10) {
-            Text("MIXDOCK").font(.system(size: 22, weight: .semibold)).tracking(1)
-            Spacer().frame(width: 12)
-            status(c.padName.map { "🎮 \($0)" } ?? "🎮 No game controller", on: c.padName != nil)
-            status(c.midiNames.isEmpty ? "🎹 No MIDI controller" : "🎹 \(c.midiNames.joined(separator: ", "))", on: !c.midiNames.isEmpty)
-            Spacer()
-            Text("MASTER").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
-            Slider(value: $c.master, in: 0...1).frame(width: 140).tint(Color(red: 0.49, green: 0.886, blue: 0.745))
-            Pill("CONTROLLER", Theme.cyan) { showPad = true }
-            Pill("MIDI", Theme.cyan) { showMIDI = true }
+            HStack(spacing: 7) {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(LinearGradient(colors: [Theme.amber, Theme.orange], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 24, height: 24)
+                    .overlay(Image(systemName: "waveform").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.onAccent))
+                    .shadow(color: Theme.orange.opacity(0.55), radius: 6, x: 0, y: 0)
+                HStack(spacing: 0) {
+                    Text("HARP").font(.system(size: 18, weight: .heavy)).foregroundStyle(Theme.text)
+                    Text("//").font(.system(size: 18, weight: .heavy)).foregroundStyle(Theme.orange)
+                    Text("MXR").font(.system(size: 18, weight: .heavy)).foregroundStyle(Theme.text)
+                }
+            }
+            status(c.padName ?? "No controller", icon: "gamecontroller.fill", on: c.padName != nil)
+            status(c.midiNames.isEmpty ? "No MIDI" : c.midiNames.joined(separator: ", "), icon: "pianokeys", on: !c.midiNames.isEmpty)
+            Spacer(minLength: 6)
+            masterCluster
+            Pill("CONTROLLER", Theme.orange) { showPad = true }
+            Pill("MIDI", Theme.orange) { showMIDI = true }
             Pill(c.muted ? "RESTORE AUDIO" : "KILL AUDIO", Theme.red, active: c.muted) { c.panic() }
         }
+        .frame(height: 32)
     }
-    private func status(_ s: String, on: Bool) -> some View {
-        Text(s).font(.system(size: 12, weight: .medium)).foregroundStyle(on ? Theme.text : Theme.muted)
-            .padding(.horizontal, 10).padding(.vertical, 5).background(Capsule().fill(Theme.surface)).lineLimit(1)
-    }
-}
 
-struct Pill: View {
-    let title: String, color: Color, active: Bool, action: () -> Void
-    init(_ title: String, _ color: Color = Theme.muted, active: Bool = false, action: @escaping () -> Void) {
-        self.title = title; self.color = color; self.active = active; self.action = action
+    private func status(_ s: String, icon: String, on: Bool) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(on ? Theme.green : Theme.muted.opacity(0.5)).frame(width: 6, height: 6)
+                .shadow(color: on ? Theme.green.opacity(0.8) : Color.clear, radius: 3)
+            Image(systemName: icon).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
+            Text(s).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(on ? Theme.text : Theme.muted).lineLimit(1)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 26)
+        .background(Capsule().fill(Theme.panelBottom.opacity(0.92)))
+        .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1))
     }
-    var body: some View {
-        Button(action: action) {
-            Text(title).font(.system(size: 12, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                .padding(.horizontal, 12).frame(minHeight: 30)
-                .foregroundStyle(active ? Theme.bg : (color == Theme.muted ? Theme.text : color))
-                .background(RoundedRectangle(cornerRadius: 6).fill(active ? color : Theme.raised))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(active ? color : Theme.edge, lineWidth: 1))
-        }.buttonStyle(.plain)
+
+    private var masterCluster: some View {
+        HStack(spacing: 8) {
+            Text("MASTER").font(.system(size: 9.5, weight: .heavy)).foregroundStyle(Theme.muted)
+            HFader(value: $c.master, left: Theme.green, right: Theme.green, capSize: CGSize(width: 15, height: 18))
+                .frame(width: 120, height: 24)
+            Text("\(Int((c.master * 100).rounded()))%")
+                .font(.system(size: 11, weight: .bold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(Theme.text.opacity(0.9)).frame(width: 38, alignment: .trailing)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.panelBottom.opacity(0.92)))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
+        .help("Master volume with the limiter on the output")
+    }
+
+    private var statusBar: some View {
+        HStack(spacing: 8) {
+            Circle().fill(Theme.orange.opacity(0.85)).frame(width: 5, height: 5)
+            Text(c.message).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.muted).lineLimit(1)
+            Spacer(minLength: 8)
+            Text("HARP//MXR · MAC").font(.system(size: 9.5, weight: .heavy)).foregroundStyle(Theme.muted.opacity(0.65))
+        }
+        .padding(.horizontal, 6)
     }
 }
 
@@ -84,67 +116,115 @@ struct DeckView: View {
     let d: Int
     var s: DeckState { c.decks[d] }
     var accent: Color { Theme.accent(d) }
+    var focused: Bool { c.focus == d }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Text(d == 0 ? "A" : "B").font(.system(size: 24, weight: .bold)).frame(width: 40, height: 40)
-                    .foregroundStyle(c.focus == d ? Theme.bg : accent)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(c.focus == d ? accent : Theme.raised))
-                    .onTapGesture { c.setFocus(d) }
-                    .help("Highlighted = the deck your controller is driving (LB / RB)")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(s.title).font(.system(size: 17, weight: .semibold)).lineLimit(1)
-                    HStack(spacing: 12) {
-                        Text(s.bpm > 0 ? String(format: "%.1f BPM", s.bpm) : "— BPM").foregroundStyle(accent)
-                        Text(s.time).foregroundStyle(Theme.muted)
-                        if !s.move.isEmpty { Text(s.move).foregroundStyle(accent).fontWeight(.bold) }
-                    }.font(.system(size: 13, design: .rounded)).monospacedDigit()
-                }
-                Spacer()
-                sourceMenu
-            }
+            header
             WaveformView(peaks: s.peaks, progress: s.progress, live: s.isLive, level: s.level, accent: accent) { f in
                 c.graph.decks[d].seek(seconds: c.graph.decks[d].duration * f)
-            }.frame(height: 86)
-            HStack(spacing: 8) {
-                Pill(s.playing ? "PAUSE" : "PLAY", accent, active: s.playing) { c.togglePlay(d) }
-                Pill("CUE", accent) { c.cuePress(d, down: true); c.cuePress(d, down: false) }
-                Pill("SYNC", accent) { c.sync(d) }
-                Pill("TAP", accent) { c.tapBPM(d) }
-                Spacer()
-                Pill(s.loopOn ? "LOOP \(MixMath.beatsLabel(s.loopBeats))" : "LOOP", accent, active: s.loopOn) { c.toggleLoop(d) }
-                Pill("÷2") { c.loopSize(d, double: false) }
-                Pill("×2") { c.loopSize(d, double: true) }
-            }
-            HStack(spacing: 8) {
-                ForEach(0..<4, id: \.self) { i in
-                    Pill(s.hotCues[i] == nil ? "CUE \(i + 1)" : "● \(i + 1)", accent, active: s.hotCues[i] != nil) { c.hotCue(d, i) }
-                }
-                Spacer()
-                ForEach([0.25, 0.125, 0.0625], id: \.self) { b in
-                    HoldPill(title: "ROLL \(MixMath.beatsLabel(b))", color: accent) { down in c.roll(d, down ? b : nil) }
-                }
-            }
-            if s.isFile {
-                HStack {
-                    Text("TEMPO").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
-                    Slider(value: Binding(get: { c.decks[d].tempo }, set: { c.decks[d].tempo = $0; c.applyRate(d) }), in: 0...1).tint(accent)
-                    Text(String(format: "%+.1f%%", (MixMath.tempoRate(s.tempo) - 1) * 100)).monospacedDigit().frame(width: 56)
-                    Pill("0") { c.decks[d].tempo = 0.5; c.applyRate(d) }
-                }.font(.system(size: 12))
-            }
+            }.frame(height: 92)
+            transportRow
+            padRow
+            if s.isFile { tempoRow }
             Spacer(minLength: 0)
         }
-        .padding(12)
+        .padding(13)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(c.focus == d ? accent.opacity(0.7) : Theme.edge, lineWidth: c.focus == d ? 2 : 1))
+        .background(HarpCard(radius: 16))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(LinearGradient(colors: [focused ? accent.opacity(0.85) : Color.white.opacity(0.04), Color.white.opacity(0.03)], startPoint: .top, endPoint: .bottom), lineWidth: focused ? 1.6 : 1)
+        )
+        .overlay(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(LinearGradient(colors: [accent, accent.opacity(0.0)], startPoint: .leading, endPoint: .trailing))
+                .frame(width: 96, height: 3)
+                .padding(.leading, 18)
+                .opacity(focused ? 1 : 0.5)
+                .shadow(color: accent.opacity(focused ? 0.8 : 0.3), radius: 5)
+        }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             guard let p = providers.first else { return false }
             _ = p.loadObject(ofClass: URL.self) { url, _ in if let url { Task { @MainActor in c.loadSong(d, url) } } }
             return true
         }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Button { c.setFocus(d) } label: {
+                Text(d == 0 ? "A" : "B")
+                    .font(.system(size: 17, weight: .heavy, design: .rounded))
+                    .frame(width: 34, height: 34)
+                    .foregroundStyle(focused ? Theme.onAccent : accent)
+                    .background(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(LinearGradient(colors: focused ? [accent, accent.opacity(0.82)] : [Theme.raisedTop, Theme.raised], startPoint: .top, endPoint: .bottom))
+                    )
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Color.white.opacity(focused ? 0.4 : 0.12), lineWidth: 1))
+                    .shadow(color: focused ? accent.opacity(0.6) : .black.opacity(0.4), radius: focused ? 8 : 3, x: 0, y: 2)
+            }
+            .buttonStyle(.plain)
+            .help("Highlighted = the deck your controller is driving (LB / RB)")
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(s.title).font(.system(size: 16, weight: .bold)).lineLimit(1)
+                HStack(spacing: 8) {
+                    Text(s.bpm > 0 ? String(format: "%.1f", s.bpm) : "—")
+                        .font(.system(size: 15, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(accent)
+                    Text("BPM").font(.system(size: 9.5, weight: .heavy)).foregroundStyle(Theme.muted)
+                    Text(s.time).font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(Theme.muted).lineLimit(1)
+                    if !s.move.isEmpty {
+                        Text(s.move).font(.system(size: 10, weight: .heavy)).foregroundStyle(Theme.onAccent)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Capsule().fill(accent))
+                            .shadow(color: accent.opacity(0.5), radius: 4, x: 0, y: 0)
+                    }
+                }
+            }
+            Spacer(minLength: 4)
+            sourceMenu
+        }
+    }
+
+    private var transportRow: some View {
+        HStack(spacing: 7) {
+            Pill(s.playing ? "PAUSE" : "PLAY", accent, active: s.playing) { c.togglePlay(d) }
+            Pill("CUE", accent) { c.cuePress(d, down: true); c.cuePress(d, down: false) }
+            Pill("SYNC", accent) { c.sync(d) }
+            Pill("TAP", accent) { c.tapBPM(d) }
+            Spacer(minLength: 4)
+            Pill(s.loopOn ? "LOOP \(MixMath.beatsLabel(s.loopBeats))" : "LOOP", accent, active: s.loopOn) { c.toggleLoop(d) }
+            Pill("÷2") { c.loopSize(d, double: false) }
+            Pill("×2") { c.loopSize(d, double: true) }
+        }
+    }
+
+    private var padRow: some View {
+        HStack(spacing: 7) {
+            ForEach(0..<4, id: \.self) { i in
+                Pill(s.hotCues[i] == nil ? "CUE \(i + 1)" : "● \(i + 1)", accent, active: s.hotCues[i] != nil) { c.hotCue(d, i) }
+            }
+            Spacer(minLength: 4)
+            ForEach([0.25, 0.125, 0.0625], id: \.self) { b in
+                HoldPill(title: "ROLL \(MixMath.beatsLabel(b))", color: accent) { down in c.roll(d, down ? b : nil) }
+            }
+        }
+    }
+
+    private var tempoRow: some View {
+        HStack(spacing: 9) {
+            Text("TEMPO").font(.system(size: 9.5, weight: .heavy)).foregroundStyle(Theme.muted)
+            HFader(value: Binding(get: { c.decks[d].tempo }, set: { c.decks[d].tempo = $0; c.applyRate(d) }),
+                   left: accent, right: accent, capSize: CGSize(width: 14, height: 18))
+                .frame(height: 26)
+            Text(String(format: "%+.1f%%", (MixMath.tempoRate(s.tempo) - 1) * 100))
+                .font(.system(size: 11.5, weight: .bold, design: .rounded)).monospacedDigit()
+                .frame(width: 54, alignment: .trailing)
+            Pill("0") { c.decks[d].tempo = 0.5; c.applyRate(d) }
+        }
+        .font(.system(size: 12))
     }
 
     private var sourceMenu: some View {
@@ -158,62 +238,19 @@ struct DeckView: View {
             } else { Text("Live apps need macOS 14.4 or newer") }
             if s.isFile || s.isLive { Divider(); Button("Release deck") { c.release(d) } }
         } label: {
-            Text("SOURCE").font(.system(size: 12, weight: .bold)).padding(.horizontal, 12).frame(height: 30)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Theme.raised))
+            HStack(spacing: 5) {
+                Text("SOURCE").font(.system(size: 10.5, weight: .heavy))
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .foregroundStyle(Theme.text.opacity(0.95))
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(LinearGradient(colors: [Theme.raisedTop, Theme.raised], startPoint: .top, endPoint: .bottom)))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 1))
+            .shadow(color: .black.opacity(0.4), radius: 3, x: 0, y: 2)
         }
         .menuStyle(.borderlessButton).fixedSize()
         .simultaneousGesture(TapGesture().onEnded { c.refreshApps() })
-    }
-}
-
-/// Press-and-hold button (loop roll).
-struct HoldPill: View {
-    let title: String, color: Color, onChange: (Bool) -> Void
-    @State private var down = false
-    var body: some View {
-        Text(title).font(.system(size: 12, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-            .padding(.horizontal, 10).frame(minHeight: 30)
-            .foregroundStyle(down ? Theme.bg : color)
-            .background(RoundedRectangle(cornerRadius: 6).fill(down ? color : Theme.raised))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.edge))
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { _ in if !down { down = true; onChange(true) } }
-                .onEnded { _ in down = false; onChange(false) })
-    }
-}
-
-struct WaveformView: View {
-    let peaks: [Float], progress: Double, live: Bool, level: Float, accent: Color
-    let seek: (Double) -> Void
-    var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 6).fill(Theme.bg)
-                if !peaks.isEmpty {
-                    Canvas { ctx, size in
-                        let n = peaks.count, w = size.width / CGFloat(n), mid = size.height / 2
-                        var played = Path(), rest = Path()
-                        for i in 0..<n {
-                            let h = CGFloat(peaks[i]) * mid * 0.95
-                            let r = CGRect(x: CGFloat(i) * w, y: mid - h, width: max(1, w), height: max(1, h * 2))
-                            if Double(i) / Double(n) < progress { played.addRect(r) } else { rest.addRect(r) }
-                        }
-                        ctx.fill(played, with: .color(accent.opacity(0.45)))
-                        ctx.fill(rest, with: .color(accent))
-                    }
-                    Rectangle().fill(Color.white).frame(width: 2).offset(x: g.size.width * progress)
-                } else if live {
-                    RoundedRectangle(cornerRadius: 3).fill(accent.opacity(0.8))
-                        .frame(width: max(4, g.size.width * CGFloat(min(1, level))), height: 10)
-                        .padding(.leading, 0)
-                    Text("LIVE").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity)
-                } else {
-                    Text("Drop a song here, or choose SOURCE").font(.system(size: 13)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity)
-                }
-            }
-            .contentShape(Rectangle())
-            .onTapGesture(coordinateSpace: .local) { p in if !peaks.isEmpty { seek(min(1, max(0, p.x / g.size.width))) } }
-        }
     }
 }
 
@@ -221,124 +258,68 @@ struct MixerView: View {
     @EnvironmentObject var c: Console
     var body: some View {
         VStack(spacing: 10) {
-            Text("MIXER").font(.system(size: 13, weight: .semibold))
-            HStack(alignment: .top, spacing: 14) { channel(0); channel(1) }
-            VStack(spacing: 4) {
-                HStack { Text("A").foregroundStyle(Theme.cyan); Spacer(); Text("CROSSFADER").foregroundStyle(Theme.muted); Spacer(); Text("B").foregroundStyle(Theme.amber) }
-                    .font(.system(size: 11, weight: .bold))
-                Slider(value: $c.crossfader, in: 0...1).tint(Theme.muted)
-                    .onTapGesture(count: 2) { c.crossfader = 0.5 }
+            HStack(spacing: 7) {
+                Text("MIXER").font(.system(size: 9.5, weight: .heavy)).foregroundStyle(Theme.muted)
+                Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
             }
-            HStack(spacing: 6) {
-                Text("R-STICK FX").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
-                ForEach(FxType.allCases, id: \.self) { f in Pill(f.rawValue, Theme.cyan, active: c.fx == f) { c.fx = f } }
+            HStack(alignment: .top, spacing: 12) { channel(0); channel(1) }
+            VStack(spacing: 5) {
+                HStack {
+                    Text("A").foregroundStyle(Theme.cyan)
+                    Spacer()
+                    Text("CROSSFADER").foregroundStyle(Theme.muted)
+                    Spacer()
+                    Text("B").foregroundStyle(Theme.amber)
+                }
+                .font(.system(size: 9.5, weight: .heavy))
+                HFader(value: $c.crossfader, left: Theme.cyan, right: Theme.amber, capSize: CGSize(width: 22, height: 26))
+                    .frame(height: 32)
+            }
+            VStack(spacing: 6) {
+                Text("R-STICK FX").font(.system(size: 9.5, weight: .heavy)).foregroundStyle(Theme.muted)
+                HStack(spacing: 4) {
+                    ForEach(FxType.allCases, id: \.self) { f in
+                        Pill(f.rawValue, Theme.orange, active: c.fx == f, compact: true) { c.fx = f }
+                    }
+                }
             }
             Spacer(minLength: 0)
         }
-        .padding(12).frame(maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
+        .padding(13)
+        .frame(maxHeight: .infinity)
+        .background(HarpCard(radius: 16))
     }
 
     private func channel(_ d: Int) -> some View {
         let a = Theme.accent(d)
-        return VStack(spacing: 6) {
-            Text(d == 0 ? "A" : "B").font(.system(size: 13, weight: .bold)).foregroundStyle(a)
+        return VStack(spacing: 7) {
+            HStack(spacing: 5) {
+                Circle().fill(a).frame(width: 6, height: 6).shadow(color: a.opacity(0.8), radius: 3)
+                Text(d == 0 ? "DECK A" : "DECK B").font(.system(size: 9.5, weight: .heavy)).foregroundStyle(a)
+            }
             Knob(label: "GAIN", value: bind(d, \.gain), accent: a)
             knobKill(d, "HIGH", \.high, 2)
             knobKill(d, "MID", \.mid, 1)
             knobKill(d, "LOW", \.low, 0)
             Knob(label: "FILTER", value: bind(d, \.filter), accent: a, filter: true)
-            HStack(alignment: .bottom, spacing: 6) {
-                Meter(level: c.decks[d].level, accent: a).frame(width: 6, height: 110)
-                VSlider(value: bind(d, \.volume), accent: a).frame(width: 30, height: 110)
+            HStack(alignment: .bottom, spacing: 8) {
+                Meter(level: c.decks[d].level, accent: a).frame(width: 8, height: 104)
+                VSlider(value: bind(d, \.volume), accent: a).frame(width: 30, height: 104)
             }
+            .padding(.top, 2)
         }
+        .frame(maxWidth: .infinity)
     }
+
     private func knobKill(_ d: Int, _ label: String, _ kp: WritableKeyPath<DeckState, Double>, _ band: Int) -> some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 3) {
             Knob(label: label, value: bind(d, kp), accent: Theme.accent(d))
-            Pill(c.decks[d].kills[band] ? "KILLED" : "KILL", Theme.red, active: c.decks[d].kills[band]) { c.toggleKill(d, band) }
-                .scaleEffect(0.8).frame(height: 22)
+            Pill(c.decks[d].kills[band] ? "KILLED" : "KILL", Theme.red, active: c.decks[d].kills[band], compact: true) { c.toggleKill(d, band) }
         }
     }
+
     private func bind(_ d: Int, _ kp: WritableKeyPath<DeckState, Double>) -> Binding<Double> {
         Binding(get: { c.decks[d][keyPath: kp] }, set: { c.decks[d][keyPath: kp] = $0; c.applyDeck(d) })
-    }
-}
-
-/// Drag up/down to turn, double-click to centre.
-struct Knob: View {
-    let label: String
-    @Binding var value: Double
-    let accent: Color
-    var filter = false
-    @State private var start: Double?
-    var body: some View {
-        VStack(spacing: 2) {
-            ZStack {
-                Circle().stroke(Theme.edge, lineWidth: 4)
-                Circle().trim(from: 0, to: 0.75).stroke(Theme.edge, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(135))
-                arc.stroke(accent, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(135))
-                Circle().fill(Theme.raised).padding(6)
-                Rectangle().fill(Theme.text).frame(width: 2, height: 9).offset(y: -12).rotationEffect(.degrees(-135 + value * 270))
-            }
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 1)
-                .onChanged { g in
-                    if start == nil { start = value }
-                    var v = min(1, max(0, start! - Double(g.translation.height) / 180))
-                    if abs(v - 0.5) < 0.015 { v = 0.5 }
-                    value = v
-                }
-                .onEnded { _ in start = nil })
-            .onTapGesture(count: 2) { value = 0.5 }
-            Text(caption).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted).lineLimit(1)
-        }
-    }
-    private var arc: Path {
-        Path { p in
-            let lo = filter || label != "GAIN" ? min(0.5, value) : 0, hi = filter || label != "GAIN" ? max(0.5, value) : value
-            p.addArc(center: CGPoint(x: 22, y: 22), radius: 20, startAngle: .degrees(lo * 270), endAngle: .degrees(hi * 270), clockwise: false)
-        }
-    }
-    private var caption: String {
-        guard filter else { return label }
-        switch MixMath.filter(value) {
-        case .off: return "FILTER"
-        case .lowPass: return "LOW-PASS"
-        case .highPass: return "HIGH-PASS"
-        }
-    }
-}
-
-struct VSlider: View {
-    @Binding var value: Double
-    let accent: Color
-    var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .bottom) {
-                RoundedRectangle(cornerRadius: 3).fill(Theme.bg).frame(width: 6)
-                RoundedRectangle(cornerRadius: 3).fill(accent.opacity(0.6)).frame(width: 6, height: g.size.height * CGFloat(value))
-                RoundedRectangle(cornerRadius: 4).fill(Theme.raised).overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.text.opacity(0.8)))
-                    .frame(width: g.size.width, height: 16).offset(y: CGFloat(-value) * (g.size.height - 16))
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { v in value = min(1, max(0, 1 - Double(v.location.y / g.size.height))) })
-        }
-    }
-}
-
-struct Meter: View {
-    let level: Float, accent: Color
-    var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .bottom) {
-                Rectangle().fill(Theme.bg)
-                Rectangle().fill(level > 0.95 ? Theme.red : accent).frame(height: g.size.height * CGFloat(min(1, level)))
-            }
-        }
     }
 }
 
@@ -365,16 +346,16 @@ struct PadMapView: View {
         ("View ⧉", "Tap = tap tempo · hold = SHIFT", "Hold View + Menu ½ s = kill all audio"),
     ]
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("XBOX CONTROLLER").font(.system(size: 18, weight: .bold))
+                Text("XBOX CONTROLLER").font(.system(size: 18, weight: .heavy))
                 Spacer()
-                Text(c.padName.map { "Connected: \($0)" } ?? "Not connected").foregroundStyle(c.padName == nil ? Theme.muted : Theme.cyan)
+                Text(c.padName.map { "Connected: \($0)" } ?? "Not connected").foregroundStyle(c.padName == nil ? Theme.muted : Theme.green)
             }
-            Text("Pair it once: hold the pairing button on top of the controller until the Xbox logo flashes fast, then pick it in System Settings › Bluetooth. Same layout as MixDock on Windows.")
+            Text("Pair it once: hold the pairing button on top of the controller until the Xbox logo flashes fast, then pick it in System Settings › Bluetooth. Same layout as HARP//MXR on Windows and Linux.")
                 .font(.system(size: 12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 7) {
-                GridRow { Text("INPUT"); Text("DOES"); Text("WITH VIEW HELD (SHIFT)") }.font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.muted)
+                GridRow { Text("INPUT"); Text("DOES"); Text("WITH VIEW HELD (SHIFT)") }.font(.system(size: 10, weight: .heavy)).foregroundStyle(Theme.muted)
                 ForEach(rows, id: \.0) { r in
                     GridRow {
                         Text(r.0).fontWeight(.semibold)
@@ -383,9 +364,15 @@ struct PadMapView: View {
                     }.font(.system(size: 13))
                 }
             }
-            HStack { Spacer(); Pill("DONE", Theme.cyan) { dismiss() } }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.well.opacity(0.7)))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.white.opacity(0.07), lineWidth: 1))
+            HStack { Spacer(); Pill("DONE", Theme.orange) { dismiss() } }
         }
-        .padding(22).frame(width: 820).background(Theme.bg).foregroundStyle(Theme.text)
+        .padding(22).frame(width: 840)
+        .background(LinearGradient(colors: [Theme.bgLift, Theme.bg], startPoint: .top, endPoint: .bottom))
+        .foregroundStyle(Theme.text)
     }
 }
 
@@ -401,10 +388,10 @@ struct MIDIView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("MIDI CONTROLLER").font(.system(size: 18, weight: .bold))
+                Text("MIDI CONTROLLER").font(.system(size: 18, weight: .heavy))
                 Spacer()
                 Text(c.midiNames.isEmpty ? "Plug in a USB DJ controller" : c.midiNames.joined(separator: ", "))
-                    .foregroundStyle(c.midiNames.isEmpty ? Theme.muted : Theme.cyan).lineLimit(1)
+                    .foregroundStyle(c.midiNames.isEmpty ? Theme.muted : Theme.green).lineLimit(1)
             }
             Text("Any USB DJ controller works: press LEARN next to a function, then move that fader or press that button. It saves by itself.")
                 .font(.system(size: 12)).foregroundStyle(Theme.muted)
@@ -417,8 +404,12 @@ struct MIDIView: View {
             if let t = c.learn {
                 HStack {
                     Text("Now move or press the control for  \(t.label)").foregroundStyle(Theme.amber).fontWeight(.bold)
-                    Spacer(); Pill("CANCEL") { c.cancelLearn() }
-                }.padding(8).background(RoundedRectangle(cornerRadius: 6).fill(Theme.raised))
+                    Spacer()
+                    Pill("CANCEL", compact: true) { c.cancelLearn() }
+                }
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.orange.opacity(0.12)))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.orange.opacity(0.45), lineWidth: 1))
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
@@ -428,17 +419,23 @@ struct MIDIView: View {
                     ForEach(globalActions, id: \.self) { a in row(Target(a)) }
                 }
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.well.opacity(0.7)))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.white.opacity(0.07), lineWidth: 1))
             HStack {
                 Pill("CLEAR ALL", Theme.red) { c.clearBindings() }
                 Spacer()
-                Pill("DONE", Theme.cyan) { c.cancelLearn(); dismiss() }
+                Pill("DONE", Theme.orange) { c.cancelLearn(); dismiss() }
             }
         }
-        .padding(22).frame(width: 760, height: 640).background(Theme.bg).foregroundStyle(Theme.text)
+        .padding(22).frame(width: 760, height: 660)
+        .background(LinearGradient(colors: [Theme.bgLift, Theme.bg], startPoint: .top, endPoint: .bottom))
+        .foregroundStyle(Theme.text)
     }
 
     private func section(_ s: String) -> some View {
-        Text(s).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.muted).padding(.top, 8)
+        Text(s).font(.system(size: 10, weight: .heavy)).foregroundStyle(Theme.muted).padding(.top, 8)
     }
     private func row(_ t: Target) -> some View {
         let mine = c.bindings.filter { $0.target == t }
@@ -456,10 +453,12 @@ struct MIDIView: View {
                     }
                     Button("✕") { c.removeBinding(b) }.buttonStyle(.plain).foregroundStyle(Theme.red)
                 }
-                .padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(Theme.raised))
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(Theme.raised))
+                .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1))
             }
             Spacer()
-            Pill(c.learn == t ? "LISTENING…" : "LEARN", Theme.amber, active: c.learn == t) { c.learn == t ? c.cancelLearn() : c.startLearn(t) }
+            Pill(c.learn == t ? "LISTENING…" : "LEARN", Theme.amber, active: c.learn == t, compact: true) { c.learn == t ? c.cancelLearn() : c.startLearn(t) }
         }
         .font(.system(size: 13)).padding(.vertical, 2)
     }

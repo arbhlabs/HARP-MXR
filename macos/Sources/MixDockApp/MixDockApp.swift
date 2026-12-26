@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         let v = ProcessInfo.processInfo.operatingSystemVersionString
         let bundleVer = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
-        AppLog.write("MixDock \(bundleVer) launching on macOS \(v) · args=\(CommandLine.arguments.joined(separator: " "))")
+        AppLog.write("HARP//MXR \(bundleVer) launching on macOS \(v) · args=\(CommandLine.arguments.joined(separator: " "))")
         NSApp.setActivationPolicy(.regular)       // also when run as a bare binary during development
     }
 
@@ -68,7 +68,7 @@ struct MixDockApp: App {
     private let isSmoke = CommandLine.arguments.contains("--smoke")
 
     var body: some Scene {
-        WindowGroup("MixDock") {
+        WindowGroup("HARP//MXR") {
             ConsoleView()
                 .environmentObject(console)
                 .frame(minWidth: 1000, minHeight: 620)
