@@ -343,6 +343,14 @@ Section("spotify now playing", () =>
     Assert(SpotifyNowParser.TryParse("{\"v\": 10, \"now\": {\"state\": \"idle\", \"last\": {\"name\": \"x\"}}}", out _, out var idle) && idle is { Playing: false, Title: "" } && SpotifyNowParser.ToggleTarget(idle) == null, "idle state: not playing, nothing to like");
     Assert(SpotifyNowParser.TryParse("{\"v\": 5, \"now\": {\"state\": \"paused\", \"title\": \"T\", \"uri\": \"spotify:episode:1\", \"can_like\": true, \"liked\": false}}", out _, out var ep) && !ep!.Playing && !ep.Likeable && SpotifyNowParser.ToggleTarget(ep) == null, "a podcast episode (not a track) cannot be liked");
     Assert(!SpotifyNowParser.TryParse("<html>not json</html>", out _, out _) && !SpotifyNowParser.TryParse("{\"error\": \"local HARP only\"}", out _, out _) && !SpotifyNowParser.TryParse(null, out _, out _) && !SpotifyNowParser.TryParse("", out _, out _), "a non-reply (error page, 403 body, empty) is rejected");
+    // 2026-12-27 UP NEXT: harp-connect.py GET /spotify/queue -> {"items":[{uri,name,sub,context,art},...]}; items[0] is the next track
+    const string queue3 = "{\"items\": [{\"uri\": \"spotify:track:2\", \"name\": \"Sit Down\", \"sub\": \"Westend\", \"context\": \"spotify:album:1\", \"art\": \"\"}, {\"uri\": \"spotify:track:3\", \"name\": \"The Future\", \"sub\": \"Dansyn\", \"context\": \"\", \"art\": \"\"}]}";
+    Assert(SpotifyNowParser.TryParseQueue(queue3, "spotify:track:1", out var nx) && nx is { Uri: "spotify:track:2", Title: "Sit Down", Artist: "Westend" }, "queue: the first queued track is UP NEXT with its artist (sub)");
+    Assert(SpotifyNowParser.TryParseQueue("{\"items\": []}", "spotify:track:1", out var emptyQ) && emptyQ == null, "queue: an empty queue means nothing queued");
+    Assert(SpotifyNowParser.TryParseQueue("{\"items\": [{\"uri\": \"spotify:track:5\", \"name\": \"No Artist\"}]}", "spotify:track:1", out var noArt) && noArt is { Title: "No Artist", Artist: "" }, "queue: an item without sub gives an empty artist");
+    Assert(SpotifyNowParser.TryParseQueue(queue3, "spotify:track:2", out var skipCur) && skipCur is { Uri: "spotify:track:3", Title: "The Future" }, "queue: an item that is the current track is skipped (next one wins)");
+    Assert(SpotifyNowParser.TryParseQueue("{\"items\": [{\"uri\": \"spotify:track:2\", \"name\": \"Only Current\"}]}", "spotify:track:2", out var onlyCur) && onlyCur == null, "queue: only the current track listed = nothing queued");
+    Assert(!SpotifyNowParser.TryParseQueue("<html>", "spotify:track:1", out _) && !SpotifyNowParser.TryParseQueue("{\"error\": \"offline\"}", "spotify:track:1", out _) && !SpotifyNowParser.TryParseQueue(null, "spotify:track:1", out _), "queue: a non-reply is rejected");
 });
 
 if (args.Contains("--automix-only")) { Section("AutoMixRenderChecks", () => AutoMixRenderChecks.Run((ok, name) => Assert(ok, name))); return Finish(); }

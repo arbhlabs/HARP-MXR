@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, feat/linux-native]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -24,27 +24,24 @@ jobs:
       - name: Build app
         run: dotnet build src/MixDock/MixDock.csproj -c Release
 
-  macos:   # in development, not released: must not turn the main branch red
+  linux:   # native Linux build (HARP Server): preview until merged to main, and the FX CPU-budget test is load sensitive
     continue-on-error: true
-    runs-on: macos-15
-    defaults: { run: { working-directory: macos } }
-    steps:
-      - uses: actions/checkout@v4
-      - run: swift test
-
-  linux:   # in development, not released: must not turn the main branch red
-    continue-on-error: true
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: '9.0.x' }
       - name: Shared DSP and controller tests
         run: |
-          for t in Dsp Gamepad; do
-            dotnet run --project "windows/tests/MixDock.${t}Tests/MixDock.${t}Tests.csproj" -c Release
-          done
-      - name: Build and self-test MixDock Lite
-        run: |
-          dotnet build linux -c Release
-          dotnet linux/bin/Release/net9.0/mixdock.dll --selftest
+          dotnet run --project windows/tests/MixDock.DspTests/MixDock.DspTests.csproj -c Release
+          dotnet run --project windows/tests/MixDock.GamepadTests/MixDock.GamepadTests.csproj -c Release
+      - name: Build the Linux app (linux-x64)
+        run: dotnet build linux/HarpMxr.Linux.csproj -c Release
+
+  macos:   # Swift preview, not at parity with Windows/Linux yet: must not turn the main branch red
+    continue-on-error: true
+    runs-on: macos-15
+    defaults: { run: { working-directory: macos } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test

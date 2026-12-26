@@ -33,7 +33,7 @@ public sealed partial class MainForm
     {
         var b = _spotify; var card = _nowCard;
         if (b == null || card == null || card.IsDisposed) return;
-        card.SetState(b.Now, b.ArtFile);
+        card.SetState(b.Now, b.ArtFile, b.Next);
     }
 
     private async Task ToggleSpotifyLikeAsync()

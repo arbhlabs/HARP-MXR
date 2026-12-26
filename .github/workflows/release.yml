@@ -1,8 +1,8 @@
 name: release
-# Keeps the Releases page current. On every push to main, if the version in MixDock.csproj has no release yet,
-# the Windows build is tested, published and attached to a new GitHub Release (tag v<version>).
-# Pushing a v* tag by hand, or running this workflow by hand, does the same for that commit.
-# Windows is the only released platform; macOS and Linux are built in ci.yml only, never attached here.
+# Keeps the Releases page current. On every push to main, if the version in windows/src/MixDock/MixDock.csproj has no release yet,
+# the Windows, Linux and macOS builds are tested, published and attached to a new GitHub Release (tag v<version>).
+# Pushing a v* tag by hand, or running this workflow by hand, builds and attaches all three platforms for that commit.
+# Assets: HARP-MXR-<version>-windows-x64.zip, HARP-MXR-<version>-linux-x64.tar.gz, HARP-MXR-<version>-macos-universal.dmg (+ .sha256).
 on:
   push:
     branches: [main]
@@ -63,8 +63,51 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: 'HARP-MXR-*-windows-x64.zip*', if-no-files-found: error }
 
+  linux:
+    needs: plan
+    if: needs.plan.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '9.0.x' }
+      - name: Shared DSP and controller tests
+        run: |
+          dotnet run --project windows/tests/MixDock.DspTests/MixDock.DspTests.csproj -c Release
+          dotnet run --project windows/tests/MixDock.GamepadTests/MixDock.GamepadTests.csproj -c Release
+      - name: Publish self-contained linux-x64 and pack
+        run: |
+          dotnet publish linux/HarpMxr.Linux.csproj -c Release -r linux-x64 --self-contained true -p:Version=$VERSION -o out/linux
+          rm -f out/linux/*.pdb out/linux/createdump out/linux/libmscordaccore.so out/linux/libmscordbi.so
+          echo "$VERSION" > out/linux/VERSION
+          tar -C out/linux -czf "HARP-MXR-$VERSION-linux-x64.tar.gz" .
+          sha256sum "HARP-MXR-$VERSION-linux-x64.tar.gz" > "HARP-MXR-$VERSION-linux-x64.tar.gz.sha256"
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: 'HARP-MXR-*-linux-x64.tar.gz*', if-no-files-found: error }
+
+  macos:
+    needs: plan
+    if: needs.plan.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift core tests
+        working-directory: macos
+        run: swift test
+      - name: Build universal app + DMG (macos/scripts/bundle.sh)
+        run: |
+          bash macos/scripts/bundle.sh
+          cp macos/dist/MixDock.dmg "HARP-MXR-$VERSION-macos-universal.dmg"
+          shasum -a 256 "HARP-MXR-$VERSION-macos-universal.dmg" > "HARP-MXR-$VERSION-macos-universal.dmg.sha256"
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: 'HARP-MXR-*-macos-universal.dmg*', if-no-files-found: error }
+
   publish:
-    needs: [plan, windows]
+    needs: [plan, windows, linux, macos]
     if: needs.plan.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -78,4 +121,4 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           gh release create "v$VERSION" assets/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "HARP//MXR v$VERSION (Windows)" --generate-notes --latest
+            --title "HARP//MXR v$VERSION" --generate-notes --latest

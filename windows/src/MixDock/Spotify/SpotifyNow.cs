@@ -12,6 +12,10 @@ public sealed record SpotifyNow(string State, string Title, string Artist, strin
     public bool Likeable => CanLike && Uri.Contains(":track:", StringComparison.Ordinal);
 }
 
+/// <summary>2026-12-26 the track Spotify will play next (harp-connect.py GET /spotify/queue: items[0]; that list already leaves out the
+/// currently playing track). Shown on the HARP//MXR card as UP NEXT.</summary>
+public sealed record SpotifyNext(string Uri, string Title, string Artist);
+
 /// <summary>Pure: parses the /spotify/now reply and decides what a LIKE tap does. Unit-tested (DspTests "spotify now playing").</summary>
 public static class SpotifyNowParser
 {
@@ -38,6 +42,33 @@ public static class SpotifyNowParser
             bool B(string k) => e.TryGetProperty(k, out var p) && p.ValueKind == JsonValueKind.True;
             now = new SpotifyNow(S("state"), S("title"), S("artist"), S("album"), S("art"), S("uri"),
                 Math.Max(0, L("pos_ms")), Math.Max(0, L("dur_ms")), B("can_like"), B("liked"), B("shuffle"), B("smart"), S("repeat"));
+            return true;
+        }
+        catch (JsonException) { return false; }
+    }
+
+    /// <summary>Parses {"items":[{"uri","name","sub"(artist),"context","art"},...]} (harp-connect.py GET /spotify/queue). items[0] is the
+    /// next track; next is null when the queue is empty. An item that is the current track is skipped (the queue should not hold it).
+    /// False = not a queue reply (error page, bad JSON, no items array).</summary>
+    public static bool TryParseQueue(string? json, string? currentUri, out SpotifyNext? next)
+    {
+        next = null;
+        if (string.IsNullOrWhiteSpace(json)) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array) return false;
+            foreach (var it in items.EnumerateArray())
+            {
+                if (it.ValueKind != JsonValueKind.Object) continue;
+                string S(string k) => it.TryGetProperty(k, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() ?? "" : "";
+                string uri = S("uri"), name = S("name");
+                if (name.Length == 0) continue;
+                if (currentUri is { Length: > 0 } && string.Equals(uri, currentUri, StringComparison.Ordinal)) continue;
+                next = new SpotifyNext(uri, name, S("sub"));
+                return true;
+            }
             return true;
         }
         catch (JsonException) { return false; }

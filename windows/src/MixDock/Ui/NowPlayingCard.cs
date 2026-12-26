@@ -3,13 +3,14 @@ using MixDock.Spotify;
 
 namespace MixDock.Ui;
 
-/// <summary>2026-12-26 Spotify now playing strip for the console: art, track, artist, a progress line and the LIKE button.
-/// Fed by SpotifyBridge (harp-connect.py /spotify/now on the Server); hidden when nothing is playing or there is no HARP Connect.
-/// Design size 254 x 50 logical units; everything is laid out from its real pixel size so dj.Place can scale it.</summary>
+/// <summary>2026-12-26 Spotify now playing strip for the console: art, track, artist, an UP NEXT line, a progress line and the LIKE
+/// button. Fed by SpotifyBridge (harp-connect.py /spotify/now + /spotify/queue on the Server); hidden when nothing is playing or
+/// there is no HARP Connect. Design size 254 x 50 logical units; everything is laid out from its real pixel size so dj.Place can scale it.</summary>
 public sealed class NowPlayingCard : Control
 {
     private static readonly Color SpotifyGreen = Color.FromArgb(0x1E, 0xD7, 0x60);
     private SpotifyNow? _now;
+    private SpotifyNext? _next;
     private Image? _art;
     private string _artFile = "";
     private bool _hoverLike, _downLike, _busy;
@@ -28,8 +29,9 @@ public sealed class NowPlayingCard : Control
 
     private bool Likeable => _now is { } n && n.Likeable && !_busy;
 
-    /// <summary>Show the current track (or hide the card when there is none) and its art file. Call on the UI thread.</summary>
-    public void SetState(SpotifyNow? state, string artFile)
+    /// <summary>Show the current track (or hide the card when there is none), its art file and the next track (null = nothing queued).
+    /// Call on the UI thread.</summary>
+    public void SetState(SpotifyNow? state, string artFile, SpotifyNext? next = null)
     {
         if (state == null || state.Title.Length == 0 || (state.State != "playing" && state.State != "paused"))
         {
@@ -37,11 +39,13 @@ public sealed class NowPlayingCard : Control
             if (_tick.Enabled) _tick.Stop();
             _hoverLike = _downLike = false;
             _now = null;
+            _next = null;
             ReleaseArt();
             _artFile = "";
             return;
         }
         var now = state;
+        _next = next;
         var prev = _now;
         if (prev == null || prev.PosMs != now.PosMs || prev.Uri != now.Uri) { _posMs = now.PosMs; _posAt = Environment.TickCount64; }
         _now = now;
@@ -165,17 +169,29 @@ public sealed class NowPlayingCard : Control
 
         // header: Spotify dot + label
         float dot = Math.Max(2.5f, h * 0.095f);
-        using (var db = new SolidBrush(SpotifyGreen)) g.FillEllipse(db, tx, h * 0.145f, dot, dot);
-        Theme.TextAt(g, "SPOTIFY · NOW PLAYING", new Rectangle((int)(tx + dot + h * 0.07f), (int)(h * 0.035f), (int)(tw - dot - h * 0.07f), (int)(h * 0.24f)), 6.5f, Theme.Muted, true);
-        Theme.TextAt(g, title, new Rectangle((int)tx - 1, (int)(h * 0.255f), (int)tw + 2, (int)(h * 0.375f)), 10.5f, Theme.Text, true);
-        Theme.TextAt(g, artist, new Rectangle((int)tx, (int)(h * 0.605f), (int)tw, (int)(h * 0.27f)), 8f, Theme.Muted);
+        using (var db = new SolidBrush(SpotifyGreen)) g.FillEllipse(db, tx, h * 0.095f, dot, dot);
+        Theme.TextAt(g, "SPOTIFY · NOW PLAYING", new Rectangle((int)(tx + dot + h * 0.07f), (int)(h * 0.015f), (int)(tw - dot - h * 0.07f), (int)(h * 0.20f)), 6.5f, Theme.Muted, true);
+        Theme.TextAt(g, title, new Rectangle((int)tx - 1, (int)(h * 0.195f), (int)tw + 2, (int)(h * 0.245f)), 10.5f, Theme.Text, true);
+        Theme.TextAt(g, artist, new Rectangle((int)tx, (int)(h * 0.415f), (int)tw, (int)(h * 0.185f)), 7.8f, Theme.Muted);
+
+        // UP NEXT: the track after this one in the Spotify queue (label in amber, track + artist in text; nothing queued = dim line)
+        var next = _next;
+        int uy = (int)(h * 0.575f), uh = (int)(h * 0.215f);
+        int lwNext = (int)(tw * 0.25f);
+        Theme.TextAt(g, "UP NEXT", new Rectangle((int)tx, uy, lwNext, uh), 5.9f, Theme.Amber, true);
+        if (next != null && next.Title.Length > 0)
+        {
+            string nt = next.Artist.Length > 0 ? next.Title + "  ·  " + next.Artist : next.Title;
+            Theme.TextAt(g, nt, new Rectangle((int)tx + lwNext, uy, (int)tw - lwNext, uh), 6.8f, Theme.Text);
+        }
+        else Theme.TextAt(g, "nothing queued", new Rectangle((int)tx + lwNext, uy, (int)tw - lwNext, uh), 6.8f, Theme.Edge);
 
         // thin progress line under the text
         if (now is { DurMs: > 0, Playing: true })
         {
             long pos = _posMs + (Environment.TickCount64 - _posAt);
             float frac = (float)Math.Clamp(pos / (double)now.DurMs, 0, 1);
-            float py = h - Math.Max(2.5f, h * 0.07f), th = Math.Max(1.6f, h * 0.045f);
+            float py = h - Math.Max(2f, h * 0.05f), th = Math.Max(1.4f, h * 0.035f);
             using (var trk = new Pen(Theme.S4, th)) g.DrawLine(trk, tx, py, tx + tw, py);
             if (frac > 0.004f) { using var bar = new Pen(SpotifyGreen, th); g.DrawLine(bar, tx, py, tx + tw * frac, py); }
         }

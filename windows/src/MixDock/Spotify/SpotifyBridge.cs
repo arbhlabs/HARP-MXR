@@ -17,6 +17,7 @@ public sealed class SpotifyBridge : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly object _gate = new();
     private volatile SpotifyNow? _now;
+    private volatile SpotifyNext? _next;
     private volatile string _artFile = "";
     private string _artUrl = "";
     private long _version = -1;
@@ -35,13 +36,48 @@ public sealed class SpotifyBridge : IDisposable
 
     /// <summary>Latest known track (null = nothing playing / not signed in / never answered).</summary>
     public SpotifyNow? Now => _now;
+    /// <summary>The track after the current one from the Spotify queue (GET /spotify/queue every 2.5 s while something plays); null = nothing queued.</summary>
+    public SpotifyNext? Next => _next;
     public bool Reachable => _reachable;
     /// <summary>Local file of the current album art, or "" when there is none yet. May arrive after Now (a download in flight).</summary>
     public string ArtFile => _artFile;
     /// <summary>Raised on a background thread when Now or the art file changed. Marshal to the UI thread.</summary>
     public event Action? Changed;
 
-    public void Start() { if (_loop == null && !_disposed) _loop = Task.Run(() => LoopAsync(_cts.Token)); }
+    public void Start()
+    {
+        if (_loop != null || _disposed) return;
+        _loop = Task.Run(() => LoopAsync(_cts.Token));
+        _ = Task.Run(() => QueueLoopAsync(_cts.Token));
+    }
+
+    /// <summary>2026-12-26 UP NEXT: a small separate loop (the /spotify/now long poll can wait 25 s) refreshes the next track while
+    /// something plays or is paused. Silent when HARP Connect is absent; clears the line when nothing plays.</summary>
+    private async Task QueueLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try { await Task.Delay(2500, ct).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
+            var now = _now;
+            if (!_reachable || now == null || now.Title.Length == 0 || now.State is not ("playing" or "paused"))
+            {
+                if (_next != null) { _next = null; Changed?.Invoke(); }
+                continue;
+            }
+            try
+            {
+                using var t = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                t.CancelAfter(4000);
+                using var resp = await _http.GetAsync($"{_base}/spotify/queue", t.Token).ConfigureAwait(false);
+                if (!resp.IsSuccessStatusCode) continue;
+                var body = await resp.Content.ReadAsStringAsync(t.Token).ConfigureAwait(false);
+                if (!SpotifyNowParser.TryParseQueue(body, now.Uri, out var next)) continue;
+                if (!Equals(_next, next)) { _next = next; Changed?.Invoke(); }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or OperationCanceledException) { /* offline: keep the last line */ }
+        }
+    }
 
     private async Task LoopAsync(CancellationToken ct)
     {
@@ -75,7 +111,7 @@ public sealed class SpotifyBridge : IDisposable
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or OperationCanceledException)
             {
                 if (!_reachable || down == 0) Log.Write("spotify: HARP Connect not reachable (" + (ex is TaskCanceledException ? "timeout" : ex.Message) + ")");
-                if (_reachable) { _reachable = false; _now = null; Changed?.Invoke(); }
+                if (_reachable) { _reachable = false; _now = null; _next = null; Changed?.Invoke(); }
                 down++;
                 try { await Task.Delay(down < 4 ? 3000 : 20000, ct).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
             }
