@@ -302,6 +302,33 @@ Assert(diagonalBlend.Left == 0 && Math.Abs(diagonalBlend.Right - .7071) < .001, 
 }
 catch (Exception ex) { failures.Add($"core DSP checks: unhandled {ex.GetType().Name}: {ex.Message}"); Console.WriteLine($"FAIL core DSP checks: unhandled exception: {ex}"); }
 
+Section("master transparency and live cushion", () =>
+{
+    // 2026-12-26: opening HARP//MXR on a live stream must not colour it: below the soft-clip knee the master output is the deck audio itself
+    Assert(MasterMixer.SoftClip(0.5) == 0.5f && MasterMixer.SoftClip(-0.8) == -0.8f && MasterMixer.SoftClip(0.2) == 0.2f, "soft clip: input below the 0.80 knee passes sample-exact");
+    Assert(Math.Abs(MasterMixer.SoftClip(2.0) - 0.944) < 0.001 && Math.Abs(MasterMixer.SoftClip(-2.0) + 0.944) < 0.001, "soft clip: loud peaks ease into the 0.944 ceiling");
+    Assert(MasterMixer.SoftClip(0.800001) > 0.8 && MasterMixer.SoftClip(0.800001) < 0.801, "soft clip: continuous at the knee (no step)");
+    var ringA = new SampleRing(44100 * 4); var ringB = new SampleRing(44100);
+    var ra = new DeckReader(ringA, new DeckDsp { Parameters = new DeckParameters(Trim: 1) });
+    var rb = new DeckReader(ringB, new DeckDsp { Parameters = new DeckParameters(Trim: 1) });
+    var mx = new MasterMixer(ra, rb) { Master = 1f, Crossfader = 0 };
+    const int N = 220; var src = new float[N * 2];
+    for (int i = 0; i < N; i++) { double v = 0.6 * Math.Sin(2 * Math.PI * i / N); src[2 * i] = (float)v; src[2 * i + 1] = (float)v; }
+    for (int k = 0; k < 40; k++) ringA.Write(src);        // 200 ms buffered: live start gate (120 ms) is met
+    var outp = new float[N * 2]; float worst = 0;
+    for (int k = 0; k < 30; k++) { mx.Read(outp); ringA.Write(src); }      // 150 ms warm-up: the deck trim glide (8 ms) settles on 1.0
+    for (int k = 0; k < 6; k++) { mx.Read(outp); for (int j = 0; j < outp.Length; j++) worst = Math.Max(worst, Math.Abs(outp[j] - src[j])); ringA.Write(src); }
+    Assert(worst < 1e-5f, $"master, crossfader on deck A, trim 1: deck audio comes out sample-exact below the knee (max diff {worst:0.######})");
+    // live app deck with look-ahead 0: starts with the full 120 ms cushion (the old 40 ms start ran dry on a busy box)
+    var ringL = new SampleRing(44100 * 4);
+    var rl = new DeckReader(ringL, new DeckDsp { Parameters = new DeckParameters(Trim: 1) }) { ForwardLive = true, LookAheadMs = 0 };
+    var inp = new float[220 * 2]; Array.Fill(inp, 0.5f); var ob = new float[220 * 2];
+    int firstBlock = -1;
+    for (int i = 0; i < 80 && firstBlock < 0; i++) { ringL.Write(inp); rl.Read(ob); if (ob.Any(v => Math.Abs(v) > 1e-3)) firstBlock = i; }
+    double heard = firstBlock * 220 * 1000.0 / 44100;
+    Assert(firstBlock > 0 && heard >= 100 && heard <= 150, $"live deck with look-ahead 0 starts behind the 120 ms cushion ({heard:0} ms)");
+});
+
 if (args.Contains("--automix-only")) { Section("AutoMixRenderChecks", () => AutoMixRenderChecks.Run((ok, name) => Assert(ok, name))); return Finish(); }
 Section("FxRackChecks", () => FxRackChecks.Run(Assert, args));
 Section("OggTests", () => OggTests.Run((ok, name) => Assert(ok, name)));

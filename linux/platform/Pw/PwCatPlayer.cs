@@ -56,7 +56,7 @@ public sealed class PwCatPlayer : IAsyncDisposable
 
     OwnedChild Spawn()
     {
-        var c = OwnedChild.Start("pw-cat", BuildArgs(_node, _target, _latencyMs), $"pw-cat[{_node}]", stdin: true);
+        var c = OwnedChild.Start("pw-cat", BuildArgs(_node, _target, _latencyMs), $"pw-cat[{_node}]", stdin: true, realtime: true);
         int pipe = (int)Math.Clamp(Math.Pow(2, Math.Ceiling(Math.Log2(Math.Max(1, _latencyMs * 353 / 2)))), 8192, 65536);
         OwnedChild.TrySetPipeSize(c.Proc.StandardInput.BaseStream, pipe);
         Log.Write($"{_label}: pw-cat started node={_node} target={_target} latency={_latencyMs} ms pid={c.Proc.Id}");
@@ -65,6 +65,7 @@ public sealed class PwCatPlayer : IAsyncDisposable
 
     void Run()
     {
+        Realtime.Enter(Realtime.OutputPriority);       // 2026-12-26: output pump outranks ordinary work under load
         var buf = new float[_blockFrames * Channels];
         int backoff = 250;
         long lastWorkTick = Environment.TickCount64;

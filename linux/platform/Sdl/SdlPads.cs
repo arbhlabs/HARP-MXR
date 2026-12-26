@@ -153,9 +153,12 @@ public static class SdlPads
         if (now != _lastUpdate) { _lastUpdate = now; SDL_GameControllerUpdate(); SDL_JoystickUpdate(); }
     }
 
+    /// <summary>SDL slots 0-3; slot 4 is the TV remote pad (RemotePad, never an SDL device).</summary>
+    public const int SlotCount = 5;
     public static (bool Ok, XInputState State) Read(int slot)
     {
         if (ReadOverride != null) return ReadOverride(slot);
+        if (slot == RemotePad.Slot) return RemotePad.Read(out var rs) ? (true, rs) : (false, default);
         if (slot < 0 || slot > 3 || !Init()) return (false, default);
         try
         {
@@ -175,9 +178,9 @@ public static class SdlPads
         }
     }
 
-    public static string Identity(int slot) => slot is >= 0 and < 4 ? Slots[slot]?.Id ?? "" : "";
-    public static string NameOf(int slot) => slot is >= 0 and < 4 ? Slots[slot]?.Name ?? "" : "";
-    public static int Count => Slots.Count(s => s != null);
+    public static string Identity(int slot) => slot == RemotePad.Slot ? (RemotePad.Read(out _) ? RemotePad.Identity : "") : slot is >= 0 and < 4 ? Slots[slot]?.Id ?? "" : "";
+    public static string NameOf(int slot) => slot == RemotePad.Slot ? (RemotePad.Read(out _) ? RemotePad.Name : "") : slot is >= 0 and < 4 ? Slots[slot]?.Name ?? "" : "";
+    public static int Count => Slots.Count(s => s != null) + (RemotePad.Read(out _) ? 1 : 0);
 
     public static void Rumble(int slot, ushort low, ushort high)
     {
@@ -189,7 +192,7 @@ public static class SdlPads
     /// <summary>Raw-layout extra inputs (see <see cref="SdlMapping.ExtraRaw"/>) for the pad in a slot; empty when absent.</summary>
     public static bool[] ExtraRaw(int slot)
     {
-        if (slot is < 0 or > 3 || !_init) return Array.Empty<bool>();
+        if (slot == RemotePad.Slot || slot is < 0 or > 3 || !_init) return Array.Empty<bool>();
         var sl = Slots[slot]; if (sl == null) return Array.Empty<bool>();
         try
         {
@@ -202,7 +205,8 @@ public static class SdlPads
     {
         if (!Init()) return "SDL controller layer unavailable: " + LastError;
         Tick(true);
-        var lines = Enumerable.Range(0, 4).Where(i => Slots[i] != null).Select(i => $"slot {i}: {Slots[i]!.Name} {Slots[i]!.Id}, {Slots[i]!.Unmapped.Length} extra raw buttons");
-        return Count == 0 ? "No SDL game controller connected." : string.Join("\n", lines);
+        var lines = Enumerable.Range(0, 4).Where(i => Slots[i] != null).Select(i => $"slot {i}: {Slots[i]!.Name} {Slots[i]!.Id}, {Slots[i]!.Unmapped.Length} extra raw buttons").ToList();
+        if (RemotePad.Read(out _)) lines.Add($"slot {RemotePad.Slot}: {RemotePad.Name} {RemotePad.Identity} (HARP TV remote)");
+        return lines.Count == 0 ? "No SDL game controller connected." : string.Join("\n", lines);
     }
 }

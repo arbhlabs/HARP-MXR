@@ -34,7 +34,8 @@ public sealed class PwDeckCapture : IDisposable
 
     public PwDeckCapture(int deck, Action<ReadOnlySpan<float>, bool> ingest) { _deck = deck; _ingest = ingest; SinkName = LinuxEnv.DeckSink(deck); }
 
-    public static List<string> BuildArgs(string sinkName, string description, int latencyMs = 20) => new()
+    // 2026-12-26: 50 ms graph buffer instead of 20 ms: the record client can be scheduled late on a loaded box without the sink running dry
+    public static List<string> BuildArgs(string sinkName, string description, int latencyMs = 50) => new()
     {
         "--record", "--raw", "--format", "f32", "--rate", Rate.ToString(), "--channels", "2", "--latency", latencyMs + "ms",
         "-P", $"{{ media.class=Audio/Sink node.name={sinkName} node.description=\"{description}\" }}", "-"
@@ -48,7 +49,7 @@ public sealed class PwDeckCapture : IDisposable
     }
     OwnedChild Spawn()
     {
-        var c = OwnedChild.Start("pw-cat", BuildArgs(SinkName, LinuxEnv.DeckSinkDescription(_deck)), $"pw-cat[{SinkName}]", stdout: true);
+        var c = OwnedChild.Start("pw-cat", BuildArgs(SinkName, LinuxEnv.DeckSinkDescription(_deck)), $"pw-cat[{SinkName}]", stdout: true, realtime: true);
         Log.Write($"deck sink {SinkName} started pid={c.Proc.Id}");
         return c;
     }
@@ -66,6 +67,7 @@ public sealed class PwDeckCapture : IDisposable
 
     void Run()
     {
+        Realtime.Enter(Realtime.CapturePriority);      // 2026-12-26: capture reader outranks ordinary work under load
         var bytes = new byte[8 * 441 * 4];
         int backoff = 200;
         while (!_stop)

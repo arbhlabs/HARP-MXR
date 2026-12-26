@@ -293,7 +293,7 @@ public sealed partial class MainForm
         string fxLead = "";
         foreach (var st in _rig.Sticks.Values) if (st.Active && st.Amount > fxAmount) { fxAmount = st.Amount; fxLead = FxCatalog.Name(st.LeadFx); }
         var pads = new List<object>();
-        for (int sl = 0; sl < 4; sl++) if (SdlPads.NameOf(sl).Length > 0) pads.Add(D(("slot", sl), ("name", SdlPads.NameOf(sl)), ("id", SdlPads.Identity(sl))));
+        for (int sl = 0; sl < SdlPads.SlotCount; sl++) if (SdlPads.NameOf(sl).Length > 0) pads.Add(D(("slot", sl), ("name", SdlPads.NameOf(sl)), ("id", SdlPads.Identity(sl)), ("remote", sl == MixDock.Linux.RemotePad.Slot)));
         int mixerSlot = Gamepad.Slot, fxSlot = Gamepad.SlotOf(PadRole.FxPad);
         var player = _engine.OutputPlayer;
         long rss = 0; try { rss = long.Parse(File.ReadAllText("/proc/self/statm").Split(' ')[1]) * Environment.SystemPageSize; } catch { }

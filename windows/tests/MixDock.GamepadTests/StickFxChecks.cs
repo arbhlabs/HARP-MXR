@@ -13,6 +13,7 @@ internal static class StickFxChecks
         Migration(check);
         Roles(check);
         Hub(check);
+        RemotePadRoles(check);
         Extras(check);
         FxPadMapper(check);
         Rig(check);
@@ -134,8 +135,8 @@ internal static class StickFxChecks
         states[0].Gamepad.Buttons = PadButton.A; states[1].Gamepad.Buttons = PadButton.B;
         states[1].Gamepad.LeftThumbX = 32767;
         Gamepad.ResetForTests();
-        Gamepad.StateSource = slot => (connected[slot], states[slot]);
-        Gamepad.IdentitySource = slot => slot == 0 ? "3537:109B" : "045E:0B13";
+        Gamepad.StateSource = slot => slot < connected.Length ? (connected[slot], states[slot]) : (false, default);
+        Gamepad.IdentitySource = slot => slot == 0 ? "3537:109B" : slot == 1 ? "045E:0B13" : "";
         Gamepad.ExtraSource = (slot, id, xi) => slot == 0 ? PadButton.Extra2 : 0;
         Gamepad.FxPadDevice = "045E:0B13"; Gamepad.MixerDevice = "";
         Gamepad.Poll(force: true);
@@ -153,6 +154,38 @@ internal static class StickFxChecks
         Gamepad.ResetForTests();
         Gamepad.FxPadDevice = "045E:0B13"; Gamepad.MixerDevice = ""; Gamepad.ExtraSource = null;
         Gamepad.StateSource = _ => (false, default);
+    }
+
+    /// <summary>2026-12-26 HARP TV: the pad the TV remote forwards (slot 4, the GameSir) is the FX pad while it sends frames; another pad
+    /// takes the mixer role; when the remote lets go the remaining pad gets its identity role back.</summary>
+    private static void RemotePadRoles(Action<bool, string> check)
+    {
+        const int R = Gamepad.SlotCount - 1;
+        var connected = new bool[Gamepad.SlotCount];
+        var ids = new string?[Gamepad.SlotCount];
+        Gamepad.ResetForTests();
+        Gamepad.StateSource = slot => (connected[slot], new XInputState { Gamepad = new XInputGamepad { RawButtons = (ushort)PadButton.A } });
+        Gamepad.IdentitySource = slot => ids[slot] ?? "";
+        Gamepad.ExtraSource = null;
+        Gamepad.FxPadDevice = "045E:0B13"; Gamepad.MixerDevice = ""; Gamepad.SoloFxPad = true;
+        connected[1] = true; ids[1] = "045E:0B13";
+        Gamepad.Poll(force: true);
+        check(Gamepad.SlotOf(PadRole.FxPad) == 1 && Gamepad.SlotOf(PadRole.Mixer) == -1, "remote pad absent: the Xbox pad alone is the FX pad (FxPadSolo)");
+        connected[R] = true; ids[R] = "3537:1001";
+        Gamepad.Poll(force: true);
+        check(Gamepad.SlotOf(PadRole.FxPad) == R && Gamepad.SlotOf(PadRole.Mixer) == 1 && Gamepad.ReadFrame(PadRole.FxPad, out var rf, out _) && rf.Buttons == PadButton.A,
+            "remote pad arrives: the forward-to-mixer GameSir becomes the FX pad, the Xbox pad becomes the mixer");
+        connected[R] = false;
+        Gamepad.Poll(force: true);
+        check(Gamepad.SlotOf(PadRole.FxPad) == 1 && Gamepad.SlotOf(PadRole.Mixer) == -1, "remote pad lets go: the Xbox pad is the FX pad again");
+        connected[R] = true; ids[R] = "3537:1001";
+        Gamepad.Poll(force: true);
+        connected[1] = false;
+        Gamepad.Poll(force: true);
+        check(Gamepad.SlotOf(PadRole.FxPad) == R && Gamepad.SlotOf(PadRole.Mixer) == -1 && Gamepad.ReadFrame(PadRole.FxPad, out _, out _),
+            "remote pad alone: it is the FX pad and there is no mixer role");
+        Gamepad.ResetForTests(); Gamepad.SoloFxPad = false; Gamepad.MixerDevice = "";
+        Gamepad.StateSource = _ => (false, default); Gamepad.IdentitySource = _ => "";
     }
 
     private static void Extras(Action<bool, string> check)

@@ -103,6 +103,19 @@ public sealed class MasterMixer : ISampleProvider
     private DeckReader Reader(int deck) => deck == 0 ? _a : _b;
     private static MixLane ForDeck(MixLane first, int deck) => (MixLane)((int)first << deck);
 
+    // 2026-12-26 HARP//MXR on the TV: the master soft clip used to be 0.944*tanh(x/0.944) for every sample, so opening the mixer on a
+    // plain stream attenuated it (~-4 dB with trim 0.85 and a centred crossfader) and saturated peaks (audible on loud passages).
+    // Now everything below the 0.80 knee passes sample-exact and only peaks above it ease into the 0.944 ceiling (C1 continuous: slope 1 at
+    // the knee), so an untouched stream keeps its own sound; mixing, FX and auto-mix sums above the knee are still held under 0.944.
+    public const double ClipKnee = 0.80, ClipCeiling = 0.944;
+    public static float SoftClip(double x)
+    {
+        double a = Math.Abs(x);
+        if (a <= ClipKnee) return (float)x;
+        double y = ClipKnee + (ClipCeiling - ClipKnee) * Math.Tanh((a - ClipKnee) / (ClipCeiling - ClipKnee));
+        return (float)(x < 0 ? -y : y);
+    }
+
     private float _sendA, _sendB;
     private void ObserveManualEdits()
     {
@@ -295,7 +308,7 @@ public sealed class MasterMixer : ISampleProvider
                 double sum = buffer[j] * gainA + bs[j] * gainB + fx[j];
                 power += sum * sum;
                 double ip = (outA ? bs[j] * _fgB : buffer[j] * _fgA) * trimIn; inPower += ip * ip;
-                float v = (float)(0.944 * Math.Tanh(sum * master * correction / 0.944));
+                float v = SoftClip(sum * master * correction);
                 buffer[j] = v;
                 pk = Math.Max(pk, Math.Abs(v));
             }

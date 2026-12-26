@@ -50,4 +50,8 @@ public static class XdgPaths
     public static string SocketPath(Func<string, string?> env, string prefix)
         => Path.Combine(RuntimeDir(env), (prefix == LinuxEnv.DefaultPrefix ? "harp-mxr" : prefix) + ".sock");
     public static string SocketPath() => SocketPath(LinuxEnv.Env, LinuxEnv.NodePrefix);
+    /// <summary>harp-mxr-pad.sock: the remote pad socket (the HARP TV remote forwards the GameSir pad state here, see RemotePad).</summary>
+    public static string PadSocketPath(Func<string, string?> env, string prefix)
+        => Path.Combine(RuntimeDir(env), (prefix == LinuxEnv.DefaultPrefix ? "harp-mxr" : prefix) + "-pad.sock");
+    public static string PadSocketPath() => PadSocketPath(LinuxEnv.Env, LinuxEnv.NodePrefix);
 }

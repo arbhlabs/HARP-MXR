@@ -5,7 +5,7 @@ namespace MixDock.Audio;
 /// variable-rate resampling (FILE decks only), a slow delay "slew" used for phase alignment, then the
 /// deck's EQ/filter/trim DSP. DSP runs here (not at capture) so knob moves are heard immediately.
 /// Underruns never produce a hard zero: the last sample is held and faded out, and playback resumes
-/// as soon as ~40 ms is buffered again.
+/// as soon as the latency target is buffered again (live app decks: the full 120 ms cushion).
 /// </summary>
 public sealed class DeckReader
 {
@@ -295,7 +295,10 @@ public sealed class DeckReader
         if (_ring.Count > targetS * 2 + 2 * Rate44 / 10 && !_slew) { _ring.Trim(targetS); Interlocked.Increment(ref _overrun); }
         if (!_started)
         {
-            int restart = _fullRestart || _lookFrames > 0 ? targetS : Math.Min(targetS, 2 * Rate44 * 40 / 1000);
+            // 2026-12-26: live app decks (forward-only) always start behind the full latency target, so the ring holds ~120 ms of cushion
+            // and a late capture (busy machine) does not run it dry. With look-ahead 0 the old 40 ms start gave 11 underruns a minute
+            // on the loaded HARP Server. File decks and tests keep the 40 ms start.
+            int restart = _fullRestart || _lookFrames > 0 || _forwardLive ? targetS : Math.Min(targetS, 2 * Rate44 * 40 / 1000);
             if (_ring.Count + _srcFrames * 2 >= restart && _ring.Count > 0) { _started = true; _fullRestart = false; }
             else { PadHold(dst, 0); _lastL = _lastR = 0; _dsp.Process(dst, dst); return; }
         }

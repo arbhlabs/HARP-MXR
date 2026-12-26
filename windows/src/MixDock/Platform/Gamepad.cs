@@ -115,10 +115,13 @@ public static class Gamepad
 
     // ---- two controllers: every connected XInput slot is read; each role (mixer, FX pad) owns at most one slot and keeps it
     // until that pad disconnects, so unplugging one never re-routes the other. Assignment is by device identity (VID:PID).
-    private static readonly XInputState[] _states = new XInputState[4];
-    private static readonly bool[] _connected = new bool[4];
-    private static readonly string[] _ids = new string[4];
-    private static int[] _roles = { -1, -1, -1, -1 };
+    // Slot 4 is the HARP TV remote pad on Linux (RemotePad): the GameSir forwarded by harp_remote.py.
+    public const int SlotCount = 5;
+    private static readonly XInputState[] _states = new XInputState[SlotCount];
+    private static readonly bool[] _connected = new bool[SlotCount];
+    private static readonly string[] _ids = new string[SlotCount];
+    private static int[] _roles = { -1, -1, -1, -1, -1 };
+    private static bool _remoteWasOn;
     private static long _nextScanTick, _lastPoll = -1;
     /// <summary>Identity preferences (from config): this device is the FX pad / the mixer whenever two pads are connected.</summary>
     public static string FxPadDevice = "045E:0B13", MixerDevice = "";
@@ -174,14 +177,38 @@ public static class Gamepad
         _lastPoll = now;
         bool scan = force || now >= _nextScanTick, arrived = false;
         if (scan) _nextScanTick = now + 1000;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < SlotCount; i++)
         {
-            if (!_connected[i] && !scan) continue;
+            bool remoteSlot = i == SlotCount - 1;
+            if (!_connected[i] && !scan && !remoteSlot) continue;   // the remote pad is a cheap socket check, so it is polled every tick
             var (ok, st) = StateSource(i);
             if (ok && !_connected[i]) { _ids[i] = IdentitySource(i); arrived = true; }
             _connected[i] = ok; _states[i] = ok ? st : default;
         }
         _roles = ControllerRoles.Assign(_connected, _ids, _roles, FxPadDevice, MixerDevice, arrived, SoloFxPad);
+        // HARP TV (2026-12-26): the pad the TV remote forwards (the GameSir on the Legion Go) is controller 2 (the FX pad) while its
+        // frames arrive; another connected pad takes the mixer role. When the remote lets go, the remaining pads get their identity
+        // roles back (with FxPadSolo the Bluetooth Xbox pad returns to the FX pad and the mixer role disappears).
+        bool remote = _connected[SlotCount - 1];
+        if (remote)
+        {
+            if (_roles[SlotCount - 1] != (int)PadRole.FxPad)
+            {
+                for (int i = 0; i < SlotCount - 1; i++) if (_connected[i] && _roles[i] == (int)PadRole.FxPad) _roles[i] = -1;
+                _roles[SlotCount - 1] = (int)PadRole.FxPad;
+            }
+            if (Array.IndexOf(_roles, (int)PadRole.Mixer) < 0)
+            {
+                int other = Enumerable.Range(0, SlotCount - 1).FirstOrDefault(i => _connected[i], -1);
+                if (other >= 0) _roles[other] = (int)PadRole.Mixer;
+            }
+        }
+        else if (_remoteWasOn)
+        {
+            Array.Fill(_roles, -1);
+            _roles = ControllerRoles.Assign(_connected, _ids, _roles, FxPadDevice, MixerDevice, true, SoloFxPad);
+        }
+        _remoteWasOn = remote;
     }
 
     /// <summary>Controller 1 (the mixer).</summary>
@@ -219,7 +246,7 @@ public static class Gamepad
     }
 
     /// <summary>Test hook: forget all slots.</summary>
-    public static void ResetForTests() { Array.Clear(_connected); Array.Clear(_ids); _roles = new[] { -1, -1, -1, -1 }; _nextScanTick = 0; _lastPoll = -1; }
+    public static void ResetForTests() { Array.Clear(_connected); Array.Clear(_ids); _roles = new[] { -1, -1, -1, -1, -1 }; _remoteWasOn = false; _nextScanTick = 0; _lastPoll = -1; }
 
     public static void Rumble(double left, double right) => Rumble(PadRole.Mixer, left, right);
     public static void Rumble(PadRole role, double left, double right)

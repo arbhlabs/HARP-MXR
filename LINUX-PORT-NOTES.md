@@ -41,3 +41,39 @@ self-contained linux-x64 publish. Never built on the Server.
 - **The TV tile waits 45 s for a new window on every press.** A second start with `--notice` shows a 2 s "already open" window with the same app id and leaves the running mixer alone.
 - **Debug switches:** `HARP_MXR_UISTATS=1` (frames, paint and present time, who invalidates), `HARP_MXR_DUMP=file.png` (the painted bitmap, to tell a paint fault from a present fault), `HARP_MXR_BENCH=N`.
 - **Server scripts** (`linux/server`): `stage.sh` (PC: publish, package, copy, unpack a test copy), `e2e.sh`, `crash-test.sh`, `50-harp-mxr.sh` (install job; do not run `run-pending.sh` by hand, the Server's `harp-pending.service` picks the job up), `launch`, `vpad.py`.
+
+## 1.5.3 audio on the TV (2026-12-26): no hiccups, no colour on a plain stream
+Aaron, after the Spotify "Harp Mixer" button took over the stream: hiccups and worse sound than the direct stream. Log from the live session:
+`underruns A=1 -> 7 -> 9 -> 11` in 50 s with `buffered A` 22-56 ms (a busy box: load 8-10 on 4 cores, jellyfin + detector + track analysis).
+- **Live-deck cushion.** With `LookAheadSec [0,0]` a live app deck started after only 40 ms buffered (`DeckReader` start gate) and never
+  built more; a late capture ran the ring dry. Forward-only (live) decks now start behind the full latency target (120 ms), also after an
+  underrun. File decks and the other tests keep the 40 ms start. Check: DspTests `live deck with look-ahead 0 starts behind the 120 ms cushion`.
+- **Capture buffer.** The deck sink's pw-cat record runs with `--latency 50ms` (was 20 ms): its graph buffer absorbs a late record client.
+- **Real-time audio path.** homeadmin has rtprio 95 (limits.d 30-harp-rtprio.conf): the pw-cat children run under `chrt -f 20` and the capture /
+  output threads call `sched_setscheduler(SCHED_FIFO)` themselves (`Realtime` in linux/platform/Core/ChildProcesses.cs). Best effort:
+  `Realtime.Probe()` runs `chrt -f 20 true` once; without permission everything stays SCHED_OTHER as before.
+- **Master soft clip.** `MasterMixer` used `0.944*tanh(x/0.944)` on every sample: with trim 0.85 and a centred crossfader a plain stream came out
+  ~-4 dB quieter and peaks were saturated (audible). Now `SoftClip` is sample-exact below the 0.80 knee and only eases peaks into the 0.944
+  ceiling (slope 1 at the knee). Check: DspTests `master, crossfader on deck A, trim 1: deck audio comes out sample-exact below the knee`,
+  selftest `[master] soft clip`.
+- **Spotify button.** `mixer_open` (harp-connect.py) puts the crossfader on deck A (`ctl crossfader 0`) when it starts Spotify on deck A and
+  deck B is empty, so the stream plays at the deck's full level instead of -3 dB at centre.
+## 1.5.4 the TV remote pad (2026-12-26)
+
+The GameSir G7 Pro on the Legion Go drives HARP TV through the PC bridge and `harp_remote.py`. While HARP//MXR is the focused window the
+same pad now becomes MXR's controller 2 (the FX pad) with nothing to press; the Bluetooth Xbox pad stays the FX pad whenever the remote
+lets go, and while the remote is present the Xbox pad takes the mixer role.
+
+- **`harp_remote.py`** (`/opt/harp-remote/harp_remote.py`, mirror `server/remote/harp_remote.py`): `pad_front()` returns `"mixer"` when
+  `app_id:com.arbhlabs.harpmxr` has the focus, so no TV keys are sent. `/v1/pad {"state": [buttons, lt, rt, lx, ly, rx, ry]}` is forwarded
+  as the 16-byte `HM` datagram (same layout as the old GameSir UDP link) to `/run/user/1000/harp-mxr-pad.sock`; frames are dropped as soon as
+  another front is in front. `_front` reports `"mixer"` too.
+- **PC bridge** (`Tools/harp-gamepad/harp_gamepad.py`): probes `/v1/pad {"button": "_front"}` every 0.75 s. While the front is `"mixer"` it
+  streams the pad at 30 Hz (7 Hz heartbeat when still) and `Mapper.auto_mix` stops TV keys and cursor. View + L3 (old UDP mixer link) is
+  unchanged. The socket is shared with the pad loop under one lock.
+- **MXR** (`linux/platform/Sdl/RemotePad.cs`, SDL slot 4): a background thread reads the Unix datagram socket; no frame for 400 ms = pad
+  gone. `Gamepad.SlotCount` is 5; the remote slot is probed every tick. While it is connected it is `PadRole.FxPad` and another connected
+  pad becomes the mixer; when it lets go the remaining pads get their identity roles back (FxPadSolo: the Xbox pad is the FX pad again).
+  `ctl status` lists it under `controller.pads` with `"remote": true` (`"remote": false` for SDL pads). The socket path follows the node
+  prefix (`harp-mxr-pad.sock` for the default prefix, `<prefix>-pad.sock` for a test instance). Check: GamepadTests `remote pad arrives`,
+  `remote pad lets go`, `remote pad alone`.

@@ -242,6 +242,12 @@ public static class SelfTest
         cm.Blend = 1; mm.CueRingA.Write(chunk); mm.MasterTap.Write(chunk.Select(v => v * 0.5f).ToArray()); cm.Read(co);
         float c1 = co.Max(Math.Abs);
         P($"[cue] blend 0 (cue only) peak {c0:F2}; blend 1 (master only) peak {c1:F2}  {(c0 > 0.15f && c1 > 0.05f && c1 < c0 ? "OK" : "FAIL")}");
+        // 2026-12-26 audio: the master soft clip is transparent below the 0.80 knee (an untouched stream keeps its own sound) and still
+        // eases peaks into the 0.944 ceiling instead of hard clipping
+        float[] clipIn = { -0.8f, -0.5f, 0f, 0.3f, 0.8f, -0.2f, 1.1f, 1.4f };
+        var clipOut = clipIn.Select(v => MasterMixer.SoftClip(v)).ToArray();
+        bool clipOk = clipOut.Take(6).Select((y, i) => y == clipIn[i]).All(b => b) && clipOut.Skip(6).All(y => y > 0.80f && y < 0.944f);
+        P($"[master] soft clip: |x| <= 0.80 unchanged ({string.Join(" ", clipOut.Take(6).Select(v => v.ToString("0.###")))}), 1.1 -> {clipOut[6]:0.###}, 1.4 -> {clipOut[7]:0.###} (ceiling 0.944)  {(clipOk ? "OK" : "FAIL")}");
 #if LINUX
         // 2026-12-26 HARP Server: the mixer outputs through the TV equalizer (harp_eq), never straight to harp_hdmi, and the
         // equalizer's own output stream (harp_eq.out) is never offered as a deck source

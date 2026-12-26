@@ -39,9 +39,11 @@ public sealed class OwnedChild : IDisposable
         l.AddRange(args); return (file, l);
     }
 
-    public static OwnedChild Start(string file, IEnumerable<string> args, string label, bool stdin = false, bool stdout = false)
+    public static OwnedChild Start(string file, IEnumerable<string> args, string label, bool stdin = false, bool stdout = false, bool realtime = false)
     {
         var (exe, argv) = Wrap(file, args, UseParentDeathSignal ? SetPriv : null);
+        // 2026-12-26: audio children (pw-cat) run SCHED_FIFO when the system allows it (chrt -f 20 setpriv --pdeathsig SIGKILL -- pw-cat ...)
+        if (realtime && Realtime.Allowed) { var chrt = Which("chrt"); if (chrt != null) { argv.InsertRange(0, new[] { "-f", Realtime.ChildPriority.ToString(), exe }); exe = chrt; } }
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = stdin, RedirectStandardOutput = stdout, RedirectStandardError = true };
         foreach (var a in argv) psi.ArgumentList.Add(a);
         var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
@@ -145,6 +147,29 @@ public sealed class OwnedChild : IDisposable
             _q.Add((work, tcs));
             tcs.Task.GetAwaiter().GetResult();
         }
+    }
+}
+
+/// <summary>Real-time scheduling for the audio path (2026-12-26). The HARP Server gives homeadmin rtprio 95 (limits.d 30-harp-rtprio.conf), so
+/// the pw-cat children run SCHED_FIFO and the capture / output threads enter SCHED_FIFO themselves. On the loaded box (load 8-10 on 4 cores)
+/// the ordinary CFS queue let the capture run late and the old 40 ms deck cushion ran dry. Every call is best effort (off when not permitted).</summary>
+public static class Realtime
+{
+    public const int OutputPriority = 30, CapturePriority = 25, ChildPriority = 20;
+    [StructLayout(LayoutKind.Sequential)] struct SchedParam { public int Priority; }
+    [DllImport("libc", SetLastError = true)] static extern int sched_setscheduler(int pid, int policy, ref SchedParam param);
+    static readonly string? Chrt = OwnedChild.Which("chrt");
+    static readonly bool _allowed = Probe();
+    static bool Probe()
+    {
+        try { return Chrt != null && Tool.Run(Chrt, new[] { "-f", ChildPriority.ToString(), "true" }, 2000).Ok; } catch { return false; }
+    }
+    public static bool Allowed => _allowed;
+    /// <summary>Put the CALLING thread under SCHED_FIFO (policy 1; Linux scheduling is per thread). True when it worked.</summary>
+    public static bool Enter(int priority)
+    {
+        if (!Allowed) return false;
+        try { var p = new SchedParam { Priority = priority }; return sched_setscheduler(0, 1, ref p) == 0; } catch { return false; }
     }
 }
 
