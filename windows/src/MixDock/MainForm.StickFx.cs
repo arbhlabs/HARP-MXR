@@ -33,7 +33,7 @@ public sealed partial class MainForm
     private void InitStickFx()
     {
         _rig = new FxRig(_config.FxSet, _config.FxPadSet) { Deadzone = _config.FxDeadzone };
-        Gamepad.FxPadDevice = _config.FxPadDevice; Gamepad.MixerDevice = _config.MixerDevice;
+        Gamepad.FxPadDevice = _config.FxPadDevice; Gamepad.MixerDevice = _config.MixerDevice; Gamepad.SoloFxPad = _config.FxPadSolo;
         RecreateFxMapper(0);
         if (!_preview) ExtraButtons.Install();
     }

@@ -448,6 +448,8 @@ public sealed class AppConfig
     public string FxPadDevice { get; set; } = "045E:0B13";
     /// <summary>Controller identity that is always controller 1 (the mixer) when two are connected; empty = any.</summary>
     public string MixerDevice { get; set; } = "";
+    /// <summary>2026-12-26 HARP TV: the FX pad (FxPadDevice) stays the FX pad even when it is the only controller connected.</summary>
+    public bool FxPadSolo { get; set; }
     /// <summary>Stick FX set of controller 1 and of the FX pad (persisted), 0-based.</summary>
     public int FxSet { get; set; }
     public int FxPadSet { get; set; } = 1;

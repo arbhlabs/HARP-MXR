@@ -67,11 +67,12 @@ public static class ControllerRoles
 {
     /// <summary>
     /// - A pad that disconnects frees its role; the other pad keeps its role (nothing is re-routed).
-    /// - Roles are only (re)decided when a pad arrives. One pad connected: it is the mixer.
+    /// - Roles are only (re)decided when a pad arrives. One pad connected: it is the mixer, unless <paramref name="soloFx"/> is on and
+    ///   it matches <paramref name="fxPadDevice"/> (the HARP TV: the Bluetooth Xbox pad is the effects pad on its own).
     /// - Two or more: the pad matching <paramref name="fxPadDevice"/> is the FX pad, one matching <paramref name="mixerDevice"/>
     ///   the mixer; otherwise existing roles stay and a newcomer takes the free role (mixer first). Ties go to the lower slot.
     /// </summary>
-    public static int[] Assign(bool[] connected, string?[] ids, int[] previous, string fxPadDevice, string mixerDevice, bool arrived)
+    public static int[] Assign(bool[] connected, string?[] ids, int[] previous, string fxPadDevice, string mixerDevice, bool arrived, bool soloFx = false)
     {
         var roles = new int[connected.Length];
         for (int i = 0; i < roles.Length; i++) roles[i] = connected[i] && i < previous.Length ? previous[i] : -1;
@@ -79,7 +80,11 @@ public static class ControllerRoles
         var on = Enumerable.Range(0, connected.Length).Where(i => connected[i]).ToList();
         if (on.Count == 0) return roles;
         bool Is(int i, string want) => want.Length > 0 && string.Equals(ids[i], want, StringComparison.OrdinalIgnoreCase);
-        if (on.Count == 1) { if (roles[on[0]] < 0) roles[on[0]] = (int)PadRole.Mixer; return roles; }
+        if (on.Count == 1)
+        {
+            if (roles[on[0]] < 0) roles[on[0]] = soloFx && Is(on[0], fxPadDevice) ? (int)PadRole.FxPad : (int)PadRole.Mixer;
+            return roles;
+        }
         int Holder(PadRole r) => on.FirstOrDefault(i => roles[i] == (int)r, -1);
         var fxMatch = on.Where(i => Is(i, fxPadDevice)).ToList();
         var mixMatch = on.Where(i => Is(i, mixerDevice)).ToList();
@@ -117,6 +122,8 @@ public static class Gamepad
     private static long _nextScanTick, _lastPoll = -1;
     /// <summary>Identity preferences (from config): this device is the FX pad / the mixer whenever two pads are connected.</summary>
     public static string FxPadDevice = "045E:0B13", MixerDevice = "";
+    /// <summary>From config (FxPadSolo): the FX-pad identity is the FX pad even when it is the only pad connected (HARP TV).</summary>
+    public static bool SoloFxPad = false;
     /// <summary>Reads controller identity for a slot ("VID:PID"); replaceable in tests.</summary>
     public static Func<int, string> IdentitySource = SlotIdentity;
 
@@ -174,7 +181,7 @@ public static class Gamepad
             if (ok && !_connected[i]) { _ids[i] = IdentitySource(i); arrived = true; }
             _connected[i] = ok; _states[i] = ok ? st : default;
         }
-        _roles = ControllerRoles.Assign(_connected, _ids, _roles, FxPadDevice, MixerDevice, arrived);
+        _roles = ControllerRoles.Assign(_connected, _ids, _roles, FxPadDevice, MixerDevice, arrived, SoloFxPad);
     }
 
     /// <summary>Controller 1 (the mixer).</summary>

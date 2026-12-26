@@ -13,6 +13,7 @@ HARP//MXR reads every connected Xbox-compatible pad (XInput slots 0-3).
 - With only one pad connected, that pad is the mixer.
 - Unplugging one pad never moves the other to a different role.
 - **Shift + Menu on the FX pad** (action `SwapControllers`) swaps the two roles and remembers the choice in `config.json` (`FxPadDevice`, `MixerDevice`).
+- **`FxPadSolo`** (`config.json`, default off): the FX-pad identity is the FX pad even when it is the only pad connected. On for the HARP TV server, where the Bluetooth Xbox controller is the effects pad and the GameSir stays on the Legion Go for TV control.
 
 **FX Pad profile**
 

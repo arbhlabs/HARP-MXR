@@ -257,6 +257,12 @@ public static class SelfTest
         string pick2 = forced ? "(forced)" : MixDock.Platform.AudioDiscovery.DefaultOutputId(g2) ?? "(none)";
         P($"[output] no equalizer: default output {pick2} (expect harp_hdmi)  {(forced || pick2 == "harp_hdmi" ? "OK" : "FAIL")}");
         P($"[source] equalizer output stream harp_eq.out excluded from the source list  {(MixDock.Linux.StreamNaming.Excluded(g.ById(4)!, 12345, Array.Empty<string>()) ? "OK" : "FAIL")}");
+        // 2026-12-26 HARP TV: FxPadSolo on -> the Bluetooth Xbox pad alone is the FX pad, another pad alone stays the mixer
+        int[] NoRole() => new[] { -1, -1, -1, -1 };
+        var soloX = MixDock.Platform.ControllerRoles.Assign(new[] { true, false, false, false }, new[] { "045E:0B13", null, null, null }, NoRole(), "045E:0B13", "", true, soloFx: true);
+        var soloG = MixDock.Platform.ControllerRoles.Assign(new[] { true, false, false, false }, new[] { "3537:109B", null, null, null }, NoRole(), "045E:0B13", "", true, soloFx: true);
+        var soloOff = MixDock.Platform.ControllerRoles.Assign(new[] { true, false, false, false }, new[] { "045E:0B13", null, null, null }, NoRole(), "045E:0B13", "", true);
+        P($"[pad] FxPadSolo: Xbox pad alone = {(soloX[0] == (int)MixDock.Platform.PadRole.FxPad ? "FX pad" : "not FX pad")} (expect FX pad), other pad alone = {(soloG[0] == (int)MixDock.Platform.PadRole.Mixer ? "mixer" : "not mixer")} (expect mixer), flag off = {(soloOff[0] == (int)MixDock.Platform.PadRole.Mixer ? "mixer" : "not mixer")} (expect mixer)  {(soloX[0] == (int)MixDock.Platform.PadRole.FxPad && soloG[0] == (int)MixDock.Platform.PadRole.Mixer && soloOff[0] == (int)MixDock.Platform.PadRole.Mixer ? "OK" : "FAIL")}");
 #endif
     }
 

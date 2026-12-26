@@ -93,7 +93,7 @@ internal static class StickFxChecks
     {
         const string g7 = "3537:109B", xbox = "045E:0B13";
         int[] none = [-1, -1, -1, -1];
-        int[] R(bool[] on, string?[] ids, int[] prev, bool arrived = true, string fx = xbox, string mix = "") => ControllerRoles.Assign(on, ids, prev, fx, mix, arrived);
+        int[] R(bool[] on, string?[] ids, int[] prev, bool arrived = true, string fx = xbox, string mix = "", bool soloFx = false) => ControllerRoles.Assign(on, ids, prev, fx, mix, arrived, soloFx);
         var one = R([true, false, false, false], [g7, null, null, null], none);
         check(one[0] == (int)PadRole.Mixer && one.Count(r => r >= 0) == 1, "one pad: it is controller 1 (mixer)");
         var both = R([true, true, false, false], [g7, xbox, null, null], none);
@@ -114,6 +114,17 @@ internal static class StickFxChecks
         check(pref[1] == (int)PadRole.Mixer && pref[0] == (int)PadRole.FxPad, "a remembered mixer identity wins");
         var three = R([true, true, true, false], [g7, xbox, "054C:0CE6", null], both);
         check(three[0] == (int)PadRole.Mixer && three[1] == (int)PadRole.FxPad && three[2] == -1, "a third pad gets no role and changes nothing");
+        // 2026-12-26 FxPadSolo (HARP TV): the Bluetooth Xbox pad alone is the FX pad; any other pad alone stays the mixer
+        var soloXbox = R([false, true, false, false], [null, xbox, null, null], none, soloFx: true);
+        check(soloXbox[1] == (int)PadRole.FxPad && soloXbox.Count(r => r >= 0) == 1, "FxPadSolo on: the Xbox pad alone is the FX pad");
+        var soloOther = R([true, false, false, false], [g7, null, null, null], none, soloFx: true);
+        check(soloOther[0] == (int)PadRole.Mixer, "FxPadSolo on: another pad alone still drives the mixer");
+        var soloJoins = R([true, true, false, false], [g7, xbox, null, null], soloXbox);
+        check(soloJoins[0] == (int)PadRole.Mixer && soloJoins[1] == (int)PadRole.FxPad, "FxPadSolo on: a second pad joins as mixer, the Xbox pad stays the FX pad");
+        var soloUnplug = R([false, true, false, false], [g7, xbox, null, null], soloJoins, arrived: false);
+        check(soloUnplug[1] == (int)PadRole.FxPad && soloUnplug[0] == -1, "FxPadSolo on: the mixer leaving keeps the Xbox pad as the FX pad");
+        var soloOff = R([false, true, false, false], [null, xbox, null, null], none);
+        check(soloOff[1] == (int)PadRole.Mixer, "FxPadSolo off: the Xbox pad alone drives the mixer as before");
     }
 
     private static void Hub(Action<bool, string> check)
