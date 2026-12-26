@@ -65,7 +65,7 @@ public sealed partial class MainForm
             _fxPadWasConnected = on;
             _fxMapper.Reset(on ? frame.Buttons : 0);
             _fxMenuSince = -1; _fxMenuArmed = false;
-            if (!on) { ReleaseFxPad(); SetMessage("FX pad (controller 2) disconnected: its held effects were released. Controller 1 is unchanged."); }
+            if (!on) { ReleaseFxPad(); _gyro.Reset(); _gyroWasOn = false; _gyroThrowUntil = _gyroReverseUntil = 0; SetMessage("FX pad (controller 2) disconnected: its held effects were released. Controller 1 is unchanged."); }
             else
             {
                 SetMessage($"FX pad connected: controller 2 ({Gamepad.IdentityOf(PadRole.FxPad)}), profile {_config.FxPadProfileName}. Target {FxRig.TargetName(_rig.Target)}.");
@@ -98,6 +98,7 @@ public sealed partial class MainForm
             finally { _fromFxPad = false; }
             if (ev.Kind == PadEventKind.Press) { FxRumble(.18, 35); ActionToast(PadRole.FxPad, ev); }
         }
+        PollGyroFx(nowMs);   // 2026-12-27 GameSir motion (remote pad only): adds to the same trigger amounts as the pad's sticks
         return true;
     }
 

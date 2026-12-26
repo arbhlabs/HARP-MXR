@@ -83,6 +83,12 @@ public sealed partial class MainForm
             {
                 case "ping": return CtlServer.Ok(D(("pong", true)));
                 case "version": return CtlServer.Ok(D(("version", VersionText())));
+                case "like":
+                {
+                    // 2026-12-26 Spotify LIKE for the current track (HARP Connect); "like on" / "like off" force the state
+                    var (lok, liked, lon) = await OnUiAsync(() => CtlSpotifyLikeAsync(a.Length > 1 ? a[1].ToLowerInvariant() : null));
+                    return CtlServer.Ok(D(("ok", lok), ("liked", liked), ("on", lon)));
+                }
                 case "status": return CtlServer.Ok(await OnUi(StatusObject));
                 case "sources": return CtlServer.Ok(D(("sources", await Task.Run(SourcesList))));
                 case "source":
@@ -306,6 +312,7 @@ public sealed partial class MainForm
                 ("pads", pads), ("error", SdlPads.LastError))),
             ("output", D(("name", _engine.OutputName), ("id", _engine.OutputId), ("cue", _engine.CueName),
                 ("restarts", player?.Restarts), ("frames_written", player?.FramesWritten), ("error", player?.LastError))),
+            ("spotify", _spotify == null ? null : D(("reachable", _spotify.Reachable), ("state", _spotify.Now?.State), ("title", _spotify.Now?.Title), ("liked", _spotify.Now?.Liked))),
             ("children", OwnedChild.Count), ("rss_mb", rss / 1048576));
     }
 }

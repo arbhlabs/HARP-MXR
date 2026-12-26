@@ -450,6 +450,11 @@ public sealed class AppConfig
     public string MixerDevice { get; set; } = "";
     /// <summary>2026-12-26 HARP TV: the FX pad (FxPadDevice) stays the FX pad even when it is the only controller connected.</summary>
     public bool FxPadSolo { get; set; }
+    /// <summary>2026-12-27 HARP TV: GameSir motion as an FX controller while the remote pad plays controller 2: lean left/right = the
+    /// set's side effects, lean forward = riser, lean back = echo throw, flick left/right = previous/next FX set, flick up = next FX
+    /// target, flick down = FX clear, flick forward = echo throw pulse, flick back = reverse pulse. Needs motion frames (packet v2);
+    /// a pad without motion, or off, changes nothing.</summary>
+    public bool GyroFx { get; set; } = true;
     /// <summary>Stick FX set of controller 1 and of the FX pad (persisted), 0-based.</summary>
     public int FxSet { get; set; }
     public int FxPadSet { get; set; } = 1;

@@ -204,6 +204,7 @@ public sealed partial class MainForm
         _gridCenter.Visible=false;_hud.Visible=false;
         InstallControllerFeedback(dj);
         InstallFxOverlay(dj);
+        InitSpotify(dj);
         Controls.Add(_overlay);Controls.Add(_gridFloat);
         ShowFocus();
         dj.PerformLayout();

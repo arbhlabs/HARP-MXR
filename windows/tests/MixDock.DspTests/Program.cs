@@ -1,4 +1,5 @@
 using MixDock.Audio;
+using MixDock.Spotify;
 
 var count = 0;
 // A failing check is recorded and the run goes on: every section always runs and the exit code carries all failures
@@ -327,6 +328,21 @@ Section("master transparency and live cushion", () =>
     for (int i = 0; i < 80 && firstBlock < 0; i++) { ringL.Write(inp); rl.Read(ob); if (ob.Any(v => Math.Abs(v) > 1e-3)) firstBlock = i; }
     double heard = firstBlock * 220 * 1000.0 / 44100;
     Assert(firstBlock > 0 && heard >= 100 && heard <= 150, $"live deck with look-ahead 0 starts behind the 120 ms cushion ({heard:0} ms)");
+});
+
+Section("spotify now playing", () =>
+{
+    // 2026-12-26: the HARP//MXR now playing card reads harp-connect.py GET /spotify/now and its LIKE button posts {"do":"like","on":...}
+    const string playing = "{\"v\": 454, \"age\": 3.0, \"now\": {\"state\": \"playing\", \"title\": \"Hold It Down\", \"artist\": \"LUKE ALEXANDER\", \"album\": \"Hold It Down\", \"art\": \"https://i.scdn.co/image/ab67616d0000b273dc\", \"pos_ms\": 97050, \"dur_ms\": 182109, \"uri\": \"spotify:track:3rqJiLge6Dx8W4Qa6exdru\", \"device\": \"HARP Server\", \"volume\": 100, \"shuffle\": false, \"repeat\": \"off\", \"smart\": false, \"can_like\": true, \"liked\": false}}";
+    Assert(SpotifyNowParser.TryParse(playing, out var v, out var now) && v == 454 && now is { Playing: true, Title: "Hold It Down", Artist: "LUKE ALEXANDER", Liked: false, CanLike: true } && now.PosMs == 97050 && now.DurMs == 182109 && now.ArtUrl.StartsWith("https://") && now.Uri.StartsWith("spotify:track:"), "parse a /spotify/now reply: version, track, artist, art, position, liked false");
+    Assert(SpotifyNowParser.ToggleTarget(now) == true, "like tap on a track that is not liked -> like it (on=true)");
+    Assert(SpotifyNowParser.TryParse(playing.Replace("\"liked\": false", "\"liked\": true"), out _, out var liked) && liked!.Liked && SpotifyNowParser.ToggleTarget(liked) == false, "like tap on a liked track -> remove it from Liked Songs (on=false)");
+    Assert(SpotifyNowParser.TryParse(playing.Replace("\"can_like\": true", "\"can_like\": false"), out _, out var noLike) && SpotifyNowParser.ToggleTarget(noLike) == null, "can_like false (podcast / ad) -> nothing to like");
+    Assert(SpotifyNowParser.TryParse("{\"v\": 7, \"age\": 0.4, \"now\": {\"state\": \"playing\", \"title\": \"X\"}}", out var v2, out var sparse) && v2 == 7 && sparse is { Liked: false, CanLike: false, Artist: "", ArtUrl: "", PosMs: 0 } && SpotifyNowParser.ToggleTarget(sparse) == null, "missing fields default safely (no artist, no art, no like)");
+    Assert(SpotifyNowParser.TryParse("{\"v\": 9, \"age\": 1, \"now\": null}", out var v3, out var none) && v3 == 9 && none == null && SpotifyNowParser.ToggleTarget(none) == null, "now null (nothing active): no card, nothing to like");
+    Assert(SpotifyNowParser.TryParse("{\"v\": 10, \"now\": {\"state\": \"idle\", \"last\": {\"name\": \"x\"}}}", out _, out var idle) && idle is { Playing: false, Title: "" } && SpotifyNowParser.ToggleTarget(idle) == null, "idle state: not playing, nothing to like");
+    Assert(SpotifyNowParser.TryParse("{\"v\": 5, \"now\": {\"state\": \"paused\", \"title\": \"T\", \"uri\": \"spotify:episode:1\", \"can_like\": true, \"liked\": false}}", out _, out var ep) && !ep!.Playing && !ep.Likeable && SpotifyNowParser.ToggleTarget(ep) == null, "a podcast episode (not a track) cannot be liked");
+    Assert(!SpotifyNowParser.TryParse("<html>not json</html>", out _, out _) && !SpotifyNowParser.TryParse("{\"error\": \"local HARP only\"}", out _, out _) && !SpotifyNowParser.TryParse(null, out _, out _) && !SpotifyNowParser.TryParse("", out _, out _), "a non-reply (error page, 403 body, empty) is rejected");
 });
 
 if (args.Contains("--automix-only")) { Section("AutoMixRenderChecks", () => AutoMixRenderChecks.Run((ok, name) => Assert(ok, name))); return Finish(); }

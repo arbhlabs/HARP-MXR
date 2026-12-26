@@ -532,7 +532,7 @@ public sealed partial class MainForm : Form
         await _audioChanges.WaitAsync();
         try { _takeoverA.Release(); _takeoverB.Release(); await _engine.DisposeAsync(); } catch { /* app is closing */ }
         finally { _audioChanges.Release(); }
-        _meterTimer.Dispose();
+        _meterTimer.Dispose(); _spotify?.Dispose();
         BeginInvoke(new Action(Close));
     }
     private async Task SafeAsync(Func<Task> action)

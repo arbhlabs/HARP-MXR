@@ -2,9 +2,13 @@
 
 *Formerly MixDock.*
 
-**A two-deck DJ mixer for Windows you can play with an Xbox-compatible controller.** Mix local music files or live audio from apps such as Spotify and a browser. Each deck has EQ with kills, a filter and performance effects. A crossfader, auto-gain and a limiter shape the mix.
+**A two-deck DJ mixer you play with an Xbox-compatible controller.** It runs on Windows and on Linux (the low-power HARP Server box, native Linux build). Mix local music files or live audio from apps such as Spotify and a browser. Each deck has EQ with kills, a filter and performance effects. A crossfader, auto-gain and a limiter shape the mix. A hardware-style console: moulded key caps, LED-ringed knobs, segmented meters, backlit pads.
 
-## Download and start
+- **Spotify on the TV (Linux + HARP Connect):** while Spotify plays through HARP Connect, the console shows the current track (art, title, artist) and a **LIKE** heart button. The `like [on|off]` control-socket command does the same from a script or a controller.
+- **GameSir G7 Pro as a remote effects pad:** while HARP//MXR has focus, the GameSir on the TV remote PC streams its pad to the mixer over the network and becomes controller 2 (the FX pad). Its 6-axis motion adds tilt effects (lean = side FX / riser / echo throw) and flick gestures (previous/next FX set, next target, FX clear, echo/reverse pulses). Real 3D position is not measurable by a controller IMU, so left/right/up/down/forward/back are flicks, not positions.
+- **Linux (HARP Server):** build with `linux/server/stage.sh <version>`; the notes for each Linux release are in [LINUX-PORT-NOTES.md](LINUX-PORT-NOTES.md) and the feature table in [LINUX-FEATURE-PARITY.md](LINUX-FEATURE-PARITY.md).
+
+## Download and start (Windows)
 
 Get the Windows x64 ZIP from [Releases](../../releases/latest), extract it, then run the mixer. The current build runs as `HARP-MXR.exe` and includes the .NET runtime. Windows 11 x64 supports file decks and live app capture. Windows 10 x64 version 2004 or later can use file decks. Per-app loopback requires Windows build 20348 or newer, so use Windows 11 for live decks.
 

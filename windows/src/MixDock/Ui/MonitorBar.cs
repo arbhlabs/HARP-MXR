@@ -53,16 +53,19 @@ public sealed class MonitorBar : Panel
             using (var b = new SolidBrush(Beating ? _accent : Theme.S4)) Theme.Ellipse(g, b, new RectangleF(cx, cy - D(7), D(14), D(14)));
             // beat phase bar along the bottom: the marker travels from one beat to the next
             int bx = D(12), bw = Width - D(24), by = Height - D(11);
-            using (var track = new Pen(Theme.S4, D(4))) { track.StartCap = track.EndCap = LineCap.Round; g.DrawLine(track, bx, by, bx + bw, by); }
+            using (var lip = new Pen(Color.FromArgb(46, Theme.Bevel), D(6))) { lip.StartCap = lip.EndCap = LineCap.Round; g.DrawLine(lip, bx, by + D(1), bx + bw, by + D(1)); }
+            using (var track = new Pen(Theme.Groove, D(4))) { track.StartCap = track.EndCap = LineCap.Round; g.DrawLine(track, bx, by, bx + bw, by); }
             if (IsFile)
             {
+                if (Frac > 0) { using var halo = new Pen(Color.FromArgb(70, _accent), D(7)) { StartCap = LineCap.Round, EndCap = LineCap.Round }; g.DrawLine(halo, bx, by, bx + (float)(bw * Frac), by); }
                 using var pr = new Pen(_accent, D(4)) { StartCap = LineCap.Round, EndCap = LineCap.Round }; g.DrawLine(pr, bx, by, bx + (float)(bw * Frac), by);
                 using var mk = new SolidBrush(Color.White); Theme.Ellipse(g, mk, new RectangleF(bx + (float)(bw * Frac) - D(5), by - D(5), D(10), D(10)));
             }
             else if (!double.IsNaN(Phase))
             {
                 float px = bx + (float)(bw * Phase);
-                using var m = new SolidBrush(_accent); Theme.Ellipse(g, m, new RectangleF(px - D(5), by - D(5), D(10), D(10)));
+                using var halo = new SolidBrush(Color.FromArgb(80, _accent)); Theme.Ellipse(g, halo, new RectangleF(px - D(7), by - D(7), D(14), D(14)));
+                using var m = new SolidBrush(_accent); Theme.Ellipse(g, m, new RectangleF(px - D(4), by - D(4), D(8), D(8)));
             }
         }
     }

@@ -5,8 +5,8 @@ namespace MixDock.Linux;
 
 /// <summary>2026-12-26 HARP TV remote pad: the GameSir G7 Pro on the Legion Go drives HARP TV through the PC bridge. When the mixer
 /// window has focus, harp_remote.py on the Server forwards the pad's raw state here, so the same pad becomes controller 2 (FX pad)
-/// with nothing to press. Datagrams use the 16-byte "HM" packet of the old UDP link: "HM", version 1, seq, buttons (XInput word),
-/// LT, RT, LX, LY, RX, RY (little-endian); "HQ", version 1, seq = the remote let go. SDL slot 4.</summary>
+/// with nothing to press. Datagrams are the "HM" packets (see RemotePacket): version 1 = 16 bytes, version 2 = 16 + 6 int16 motion
+/// (gyro xyz, accel xyz); "HQ" = the remote let go. SDL slot 4.</summary>
 public static class RemotePad
 {
     public const int Slot = 4;
@@ -16,8 +16,10 @@ public static class RemotePad
     static Socket? _sock; static bool _started;
     static readonly object Gate = new();
     static XInputState _state; static long _at = long.MinValue; static uint _packet, _seq; static bool _hasSeq, _wasOn;
+    static RemoteMotion _motion; static bool _hasMotion; static bool _motionLogged;
     public static string? LastError { get; private set; }
     public static int PacketCount { get; private set; }
+    public static int MotionCount { get; private set; }
 
     static void Start()
     {
@@ -46,30 +48,29 @@ public static class RemotePad
             try { n = _sock!.Receive(buf); }
             catch (SocketException ex) when (ex.SocketErrorCode == SocketError.TimedOut) { continue; }
             catch (Exception ex) { if (_sock == null) return; Log.Write("remote pad receive: " + ex.Message); Thread.Sleep(50); continue; }
-            if (n < 3 || buf[0] != (byte)'H' || buf[2] != 1) continue;
+            if (!RemotePacket.TryParse(buf, n, out var f, out bool quit)) continue;
             long now = Environment.TickCount64;
             lock (Gate)
             {
-                if (buf[1] == (byte)'Q') { _at = long.MinValue; continue; }
-                if (buf[1] != (byte)'M' || n < 16) continue;
-                if (!_hasSeq || buf[3] != (byte)_seq) { _packet++; _hasSeq = true; }
-                _seq = buf[3];
+                if (quit) { _at = long.MinValue; _hasMotion = false; continue; }
+                if (!_hasSeq || f.Seq != (byte)_seq) { _packet++; _hasSeq = true; }
+                _seq = f.Seq;
                 _state = new XInputState
                 {
                     PacketNumber = _packet,
                     Gamepad = new XInputGamepad
                     {
-                        RawButtons = (ushort)U16(buf, 4), LeftTrigger = buf[6], RightTrigger = buf[7],
-                        LeftThumbX = Stick(buf, 8), LeftThumbY = Stick(buf, 10), RightThumbX = Stick(buf, 12), RightThumbY = Stick(buf, 14),
+                        RawButtons = f.Buttons, LeftTrigger = f.LT, RightTrigger = f.RT,
+                        LeftThumbX = f.LX, LeftThumbY = f.LY, RightThumbX = f.RX, RightThumbY = f.RY,
                     },
                 };
+                _hasMotion = f.HasMotion; _motion = f.Motion;
+                if (f.HasMotion) MotionCount++;
                 _at = now; PacketCount++;
             }
+            if (f.HasMotion && !_motionLogged) { _motionLogged = true; Log.Write("remote pad motion: gyro + accelerometer frames (v2)"); }
         }
     }
-
-    static ushort U16(byte[] b, int o) => (ushort)(b[o] | b[o + 1] << 8);
-    static short Stick(byte[] b, int o) => Math.Max((short)U16(b, o), (short)-32767);
 
     /// <summary>Current frame, or false when no frame arrived in the last 400 ms. Starts the socket thread on first use.</summary>
     public static bool Read(out XInputState state)
@@ -78,8 +79,20 @@ public static class RemotePad
         lock (Gate)
         {
             bool on = _sock != null && _at != long.MinValue && Environment.TickCount64 - _at < TimeoutMs;
-            if (on != _wasOn) { _wasOn = on; Log.Write(on ? "remote pad connected: " + Name : "remote pad gone"); }
+            if (on != _wasOn) { _wasOn = on; Log.Write(on ? "remote pad connected: " + Name : "remote pad gone"); if (!on) _hasMotion = false; }
             state = on ? _state : default;
+            return on;
+        }
+    }
+
+    /// <summary>Motion of the current frame: true only while the pad is connected and its frames carry motion (version 2).</summary>
+    public static bool ReadMotion(out RemoteMotion motion)
+    {
+        if (!_started) Start();
+        lock (Gate)
+        {
+            bool on = _sock != null && _at != long.MinValue && Environment.TickCount64 - _at < TimeoutMs && _hasMotion;
+            motion = on ? _motion : RemoteMotion.Zero;
             return on;
         }
     }

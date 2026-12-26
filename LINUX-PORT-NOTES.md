@@ -77,3 +77,25 @@ lets go, and while the remote is present the Xbox pad takes the mixer role.
   `ctl status` lists it under `controller.pads` with `"remote": true` (`"remote": false` for SDL pads). The socket path follows the node
   prefix (`harp-mxr-pad.sock` for the default prefix, `<prefix>-pad.sock` for a test instance). Check: GamepadTests `remote pad arrives`,
   `remote pad lets go`, `remote pad alone`.
+## 1.5.5 console look, Spotify Like, GameSir motion (2026-12-27)
+
+- **Look.** The console is restyled from flat pills to a hardware feel, inside the HARP palette (dark slate, orange, amber; no purple, no neon):
+  moulded key caps with accent skirts and lit LEDs (`Theme.StudioButton`), raised gradient cards, domed knobs with bezel dish + tick ring +
+  LED value arc (`Knob.Face`), tick-ladder crossfader with gradient travel, segmented LED meters with peak-hold block (`LevelMeter`),
+  richer waveform strips with playhead halo and A/B badges, backlit pads and gradient overlays, gradient info cards. Paint code caches
+  gradients/brushes so the low-power box stays fast. Not yet restyled: LibraryView, DjLayout JogView/XyPad, top-bar labels, deck focus ring.
+- **Spotify now playing + LIKE.** `Spotify/SpotifyNow.cs` (parser), `Spotify/SpotifyBridge.cs` (long-polls HARP Connect `GET /spotify/now?v=N`
+  on `HARP_CONNECT_API` or `127.0.0.1:8823` with `X-Harp: 1`; `POST /spotify/cmd {"do":"like","on":...}`; art cached in the temp dir; silent
+  when HARP Connect is absent), `Ui/NowPlayingCard.cs` (art, title, artist, progress, LIKE heart button; hidden when nothing plays),
+  `MainForm.Spotify.cs` (wiring, click → like, toast). `like [on|off]` ctl command; `ctl status` has `spotify {reachable, state, title, liked}`.
+- **GameSir motion (6-axis).** The GameSir G7 Pro sends its IMU in the vendor HID collection (`0x10`/`0x12` report, DualShock-4 scales).
+  `MotionFx.cs`: `RemotePacket.TryParse` accepts the 16-byte v1 `HM` frame and a 28-byte v2 frame (7 pad fields + 6 int16 roll/pitch/yaw +
+  accel x/y/z), plus `HQ`; `GyroFx` tilts (roll/pitch from gravity, rest pose learned, deadzone) and flick gestures (accel spike, cooldown).
+  `RemotePad.cs`/`Gamepad.cs` expose `ReadMotion`; `MainForm.Gyro.cs` maps roll = side FX, lean forward = riser, lean back = echo throw,
+  flick left/right = prev/next set, flick up = next target, flick down = FX clear, flick forward = echo-throw pulse, flick back = reverse
+  pulse. `AppConfig.GyroFx` (default on; only acts when v2 motion frames arrive). Real position (left/right/up/down/forward/back) is not
+  measurable by a controller IMU; those are flick gestures. PC bridge (`harp_gamepad.py`): 60 Hz state stream (was 30), optional
+  `GyroHid` reader (pure ctypes, read-only, vendor usage page ≥ 0xFF00; `HARP_GAMESIR_GYRO_HB=1` allows the keep-alive), `status.json`
+  gets `gyro`. `harp_remote.py` accepts 7 or 13 state values and forwards v2 when 13 arrive.
+- **FX latency:** stick/FX-pad effects run at the output stage (`MasterMixer` after the look-ahead), so controller FX are instant; the link
+  is the only delay (60 Hz stream, tailscale round trip, 16 ms pad timer).

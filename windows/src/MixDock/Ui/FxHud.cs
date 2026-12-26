@@ -65,22 +65,37 @@ public sealed class FxHud : Control
         float s = UiMetrics.Scale(this); int D(float n) => (int)Math.Round(n * s);
         if (Width < D(60) || Height < D(60)) return;
         var box = new RectangleF(.5f, .5f, Width - 1, Height - 1);
+        long since = Environment.TickCount64 - _flashAt;
+        if (since < 400)
+        {
+            using var gp = Theme.Round(RectangleF.Inflate(box, 0, 0), 12 * s);
+            using var gb = new Pen(Theme.Alpha(_accent, (int)(110 * (1 - since / 400.0))), 3 * s); g.DrawPath(gb, gp);
+        }
         using (var path = Theme.Round(box, 12 * s))
         {
-            using var fill = new SolidBrush(Theme.Raised); g.FillPath(fill, path);
-            long since = Environment.TickCount64 - _flashAt;
+            using var fill = Theme.VGrad(box, Theme.PanelTop, Theme.PanelBottom);
+            if (fill != null) g.FillPath(fill, path); else { using var sb = new SolidBrush(Theme.Raised); g.FillPath(sb, path); }
             using var edge = new Pen(since < 400 ? _accent : Theme.Edge, since < 400 ? 2 * s : 1); g.DrawPath(edge, path);
+            using var hi = new Pen(Color.FromArgb(36, 255, 255, 255), Math.Max(1, s)); g.DrawLine(hi, box.X + 12 * s, box.Y + 1.3f * s, box.Right - 12 * s, box.Y + 1.3f * s);
         }
         Theme.TextAt(g, $"RIGHT STICK FX · DECK {(_deck == 0 ? "A" : "B")}", new Rectangle(D(12), D(5), Width - D(110), D(14)), 7.5f, Theme.Muted, true);
         Theme.TextAt(g, $"X {_x * 100:0}  Y {_y * 100:0}", new Rectangle(Width - D(98), D(5), D(88), D(14)), 7.5f, Theme.Muted, false, false);
-        Theme.TextAt(g, FxCurves.Name(_fx), new Rectangle(D(12), D(18), Width - D(88), D(36)), 22, _accent, true);
+        if (_amount > .01) { using var halo = new SolidBrush(Theme.Alpha(_accent, 22)); var hr = new RectangleF(D(8), D(16), Width - D(16), D(40)); if (Theme.Ok(hr)) g.FillRectangle(halo, hr); }
+        Theme.TextAt(g, FxCurves.Name(_fx), new Rectangle(D(12), D(18), Width - D(88), D(36)), 22, _amount > 0 ? Theme.Mix(_accent, Theme.Text, .2f) : _accent, true);
         Theme.TextAt(g, $"{_amount * 100:0}%", new Rectangle(Width - D(80), D(20), D(68), D(32)), 18, _amount > 0 ? Theme.Text : Theme.Muted, true);
-        var bar = new RectangleF(D(12), D(58), Width - D(24), D(7));
+        var bar = new RectangleF(D(12), D(58), Width - D(24), D(8));
         if (Theme.Ok(bar))
         {
-            using (var path = Theme.Round(bar, 3.5f * s)) { using var b = new SolidBrush(Theme.Edge); g.FillPath(b, path); }
+            using (var path = Theme.Round(bar, 4f * s)) { using var b = new SolidBrush(Theme.Groove); g.FillPath(b, path); }
             var lit = new RectangleF(bar.X, bar.Y, (float)(bar.Width * _amount), bar.Height);
-            if (Theme.Ok(lit)) { using var path = Theme.Round(lit, 3.5f * s); using var b = new SolidBrush(_accent); g.FillPath(b, path); }
+            if (Theme.Ok(lit))
+            {
+                using var path = Theme.Round(lit, 4f * s);
+                using (var glow = new Pen(Theme.Alpha(_accent, 60), 3 * s)) g.DrawPath(glow, path);
+                using var b = new LinearGradientBrush(new RectangleF(bar.X, bar.Y, Math.Max(2, bar.Width), bar.Height), _accent, Theme.Mix(_accent, Theme.Text, .55f), 0f);
+                g.FillPath(b, path);
+                using var head = new SolidBrush(Theme.Text); g.FillRectangle(head, Math.Max(bar.X, lit.Right - 2 * s), bar.Y, 2 * s, bar.Height);
+            }
         }
         if (_move.Length > 0)
         {
@@ -211,8 +226,11 @@ public sealed class FxOverlay : Control
         var box = new RectangleF(1, 1, Width - 3, Height - 3);
         using (var path = Theme.Round(box, 14 * s))
         {
-            using var fill = new SolidBrush(C(Theme.Raised)); g.FillPath(fill, path);
+            using (var fill = Theme.VGrad(box, C(Theme.Mix(Theme.PanelTop, accent, .08f)), C(Theme.PanelBottom)))
+            { if (fill != null) g.FillPath(fill, path); else { using var sb = new SolidBrush(C(Theme.Raised)); g.FillPath(sb, path); } }
+            using (var glow = new Pen(Theme.Alpha(C(accent), 60), Math.Max(4f, 7f * s))) g.DrawPath(glow, path);
             using var edge = new Pen(C(accent), Math.Max(1.5f, 2.5f * s)); g.DrawPath(edge, path);
+            using var hi = new Pen(Theme.Alpha(C(Theme.Text), 40), Math.Max(1, s)); g.DrawLine(hi, box.X + 16 * s, box.Y + 1.6f * s, box.Right - 16 * s, box.Y + 1.6f * s);
         }
         float cx = 92 * s, cy = Height / 2f, r = 62 * s;
         if (v.Stick)
@@ -221,7 +239,10 @@ public sealed class FxOverlay : Control
             var ring = new RectangleF(cx - r, cy - r, 2 * r, 2 * r);
             using (var track = new Pen(C(Theme.Edge), 7 * s)) Theme.Ellipse(g, track, ring);
             if (double.IsFinite(v.Amount) && v.Amount > 0)
-                using (var amt = new Pen(C(accent), 7 * s) { StartCap = LineCap.Round, EndCap = LineCap.Round }) Theme.Arc(g, amt, ring, -90, (float)(360 * Math.Clamp(v.Amount, 0, 1)));
+            {
+                using (var halo = new Pen(Theme.Alpha(C(accent), 70), 12 * s) { StartCap = LineCap.Round, EndCap = LineCap.Round }) Theme.Arc(g, halo, ring, -90, (float)(360 * Math.Clamp(v.Amount, 0, 1)));
+                using var amt = new Pen(C(Theme.Mix(accent, Theme.Text, .25f)), 7 * s) { StartCap = LineCap.Round, EndCap = LineCap.Round }; Theme.Arc(g, amt, ring, -90, (float)(360 * Math.Clamp(v.Amount, 0, 1)));
+            }
             for (int k = 0; k < 4; k++)
             {
                 double share = v.Shares is { Length: 4 } ? v.Shares[k] : 0;

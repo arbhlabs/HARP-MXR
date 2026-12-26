@@ -134,7 +134,9 @@ public sealed class DeckPanel:SurfacePanel,IDeckView
     private void PaintCore(PaintEventArgs e)
     {
         base.OnPaint(e);float s=DeviceDpi/96f;int D(float n)=>(int)(n*s);
-        using(var p=new Pen(_accent,3*s))e.Graphics.DrawLine(p,D(24),D(1),Width-D(24),D(1));
+        // accent light bar along the top edge of the deck card, with a soft halo
+        using(var halo=new Pen(Color.FromArgb(55,_accent),6*s))e.Graphics.DrawLine(halo,D(24),D(3),Width-D(24),D(3));
+        using(var p=new Pen(_accent,2.5f*s))e.Graphics.DrawLine(p,D(24),D(2),Width-D(24),D(2));
         Theme.TextAt(e.Graphics,$"DECK {_deck}",new(D(24),D(20),D(128),D(28)),13,_accent,true);
         if(_padFocus)Theme.TextAt(e.Graphics,"◆ PAD",new(D(118),D(22),D(72),D(24)),7.5f,_accent,true);
         bool playing=_connected&&_peak>.001f&&!Muted;

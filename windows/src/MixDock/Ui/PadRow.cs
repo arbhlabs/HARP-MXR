@@ -58,9 +58,11 @@ public sealed class PadRow : Control
         {
             var r = Cell(i); if (!Theme.Ok(r)) continue;
             bool on = _playing == i, flash = _capturePad == i && Environment.TickCount64 - _captureFlashAt < 450;
-            using var path = Theme.Round(r, 6 * s);
-            using (var b = new SolidBrush(on ? Color.FromArgb(70, _accent) : Theme.Raised)) g.FillPath(b, path);
-            using (var p = new Pen(on || flash ? _accent : _has[i] ? Color.FromArgb(120, _accent) : Theme.Edge, on || flash ? 2 : 1)) g.DrawPath(p, path);
+            using var path = Theme.Round(r, 5 * s);
+            if (on || flash) { using var gp = Theme.Round(RectangleF.Inflate(r, 1.5f * s, 1.5f * s), 6 * s); using var gpen = new Pen(Color.FromArgb(on ? 80 : 50, _accent), 2 * s); g.DrawPath(gpen, gp); }
+            using (var b = Theme.VGrad(r, on ? Theme.Mix(Theme.KeyTop, _accent, .38f) : Theme.KeyTop, on ? Theme.Mix(Theme.KeyBottom, _accent, .30f) : Theme.KeyBottom)) { if (b != null) g.FillPath(b, path); else { using var sb = new SolidBrush(Theme.Raised); g.FillPath(sb, path); } }
+            using (var p = new Pen(on || flash ? _accent : _has[i] ? Color.FromArgb(130, _accent) : Theme.Edge, on || flash ? 2 : 1)) g.DrawPath(p, path);
+            using (var hi = new Pen(Color.FromArgb(on ? 110 : 44, 255, 255, 255), Math.Max(1, s))) g.DrawLine(hi, r.X + 5 * s, r.Y + 1.4f * s, r.Right - 5 * s, r.Y + 1.4f * s);
             Theme.TextAt(g, Labels[i], new Rectangle((int)r.X + (int)(7 * s), (int)r.Y, (int)(20 * s), (int)r.Height), 11, on ? Theme.Text : _has[i] ? _accent : Theme.Muted, true);
             // level LEDs (5 segments) on the right, stored-beat dot above them
             int segs = 5, lit = (int)Math.Ceiling(_level[i] * segs - .01f);

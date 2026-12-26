@@ -216,10 +216,14 @@ public sealed class AutoMixBar : Panel
         var c = _card;
         var info = Info;
         Color accent = c.Running ? Theme.Cyan : c.State is "NEXT" or "MIX NOW" or "STARTING" ? Theme.Amber : On ? Theme.Text : Theme.Muted;
-        using (var path = Theme.Round(new RectangleF(info.X + .5f, .5f, info.Width - 1, Height - 1), 3 * S))
-        using (var fill = new SolidBrush(Theme.Surface))
-        using (var edge = new Pen(c.Running ? Theme.Cyan : Theme.Edge, c.Running ? Math.Max(1, 1.5f * S) : 1))
-        { g.FillPath(fill, path); g.DrawPath(edge, path); }
+        var card = new RectangleF(info.X + .5f, .5f, info.Width - 1, Height - 1);
+        using (var path = Theme.Round(card, 4 * S))
+        {
+            if (c.Running) { using var glow = new Pen(Theme.Alpha(Theme.Cyan, 60), 4 * S); g.DrawPath(glow, path); }
+            using (var fill = Theme.VGrad(card, c.Running ? Theme.Mix(Theme.PanelTop, Theme.Cyan, .10f) : Theme.PanelTop, Theme.PanelBottom)) { if (fill != null) g.FillPath(fill, path); else { using var sb = new SolidBrush(Theme.Surface); g.FillPath(sb, path); } }
+            using (var edge = new Pen(c.Running ? Theme.Cyan : Theme.Edge, c.Running ? Math.Max(1, 1.5f * S) : 1)) g.DrawPath(edge, path);
+            using var hi = new Pen(Color.FromArgb(32, 255, 255, 255), Math.Max(1, S)); g.DrawLine(hi, card.X + 6 * S, card.Y + 1.3f * S, card.Right - 6 * S, card.Y + 1.3f * S);
+        }
 
         // Row 1: state chip, style (biggest text), count on the right.
         var row = StateRect;
@@ -241,10 +245,18 @@ public sealed class AutoMixBar : Panel
         DrawFit(g, c.Why, WhyRect, 13, 9.5f, false, Theme.Muted);
 
         // Progress through the transition.
-        var bar = new RectangleF(info.X + D(6), D(57), info.Width - D(12), Math.Max(2, 4 * S));
-        using (var track = new SolidBrush(Theme.Idle)) g.FillRectangle(track, bar);
-        if (c.Running && c.Progress > 0)
-            using (var b = new SolidBrush(Theme.Cyan)) g.FillRectangle(b, bar with { Width = bar.Width * (float)Math.Clamp(c.Progress, 0, 1) });
+        var bar = new RectangleF(info.X + D(6), D(57), info.Width - D(12), Math.Max(2.5f, 5 * S));
+        if (Theme.Ok(bar))
+        {
+            using (var tp = Theme.Round(bar, bar.Height / 2)) { using var track = new SolidBrush(Theme.Groove); g.FillPath(track, tp); }
+            if (c.Running && c.Progress > 0)
+            {
+                var lit = bar with { Width = Math.Max(bar.Height, bar.Width * (float)Math.Clamp(c.Progress, 0, 1)) };
+                using var lp = Theme.Round(lit, bar.Height / 2);
+                using (var glow = new Pen(Theme.Alpha(Theme.Cyan, 60), 3 * S)) g.DrawPath(glow, lp);
+                using var gb = new LinearGradientBrush(lit, Theme.Cyan, Theme.Mix(Theme.Cyan, Theme.Text, .5f), 0f); g.FillPath(gb, lp);
+            }
+        }
 
         // Row 3: lanes (cyan = automated now, amber = your hand) and the next deck.
         var lanes = LaneRect;

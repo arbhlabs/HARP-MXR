@@ -1,3 +1,4 @@
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using MixDock.Audio;
@@ -25,9 +26,9 @@ public sealed class WaveformStrip : Control
 {
     public const double WindowSec = 8;                       // seconds visible in the scrolling lane
     // Bass in copper, mids in teal, treble in ice white; played audio uses darker values.
-    private static readonly int[] Band = { Argb(247, 159, 67), Argb(60, 193, 187), Argb(227, 245, 248) };
-    private static readonly int[] BandPast = { Argb(156, 98, 51), Argb(44, 119, 119), Argb(145, 163, 168) };
-    private static readonly int Bg = Argb(16, 19, 22), Ahead = Argb(28, 36, 40), Center = Argb(55, 68, 73);
+    private static readonly int[] Band = { Argb(255, 166, 74), Argb(64, 206, 200), Argb(234, 248, 252) };
+    private static readonly int[] BandPast = { Argb(170, 108, 58), Argb(48, 128, 128), Argb(150, 168, 174) };
+    private static readonly int Bg = Argb(11, 13, 16), Ahead = Argb(24, 33, 38), Center = Argb(46, 62, 68);
     private static readonly Color CueColor = Theme.Amber, LoopColor = Theme.Green;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 16 };
     private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
@@ -45,6 +46,7 @@ public sealed class WaveformStrip : Control
         public Bitmap? Scroll, Overview; public int[] Px = [], OvPx = [];
         public TrackWaveform? OverviewOf; public int OverviewW; public BeatGrid OverviewGrid;
         public Rectangle ScrollRect, OverviewRect;
+        public LinearGradientBrush? Glass; public Rectangle GlassRect;
     }
 
     public WaveformStrip()
@@ -57,7 +59,7 @@ public sealed class WaveformStrip : Control
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); _timer.Start(); }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _timer.Dispose(); foreach (var l in _lanes) { l.Scroll?.Dispose(); l.Overview?.Dispose(); } }
+        if (disposing) { _timer.Dispose(); foreach (var l in _lanes) { l.Scroll?.Dispose(); l.Overview?.Dispose(); l.Glass?.Dispose(); } }
         base.Dispose(disposing);
     }
 
@@ -114,8 +116,17 @@ public sealed class WaveformStrip : Control
         float s = UiMetrics.Scale(this); int D(float n) => (int)Math.Round(n * s);
         foreach (var l in _lanes)
         {
+            // deck rail: accent bar with a soft edge glow, and a recessed letter badge
+            using (var halo = new SolidBrush(Color.FromArgb(42, l.Accent))) g.FillRectangle(halo, Padding.Left - D(3), l.ScrollRect.Y, D(9), l.OverviewRect.Bottom - l.ScrollRect.Y);
             using (var b = new SolidBrush(l.Accent)) g.FillRectangle(b, Padding.Left, l.ScrollRect.Y, D(3), l.OverviewRect.Bottom - l.ScrollRect.Y);
-            WaveText(g, l.Name, new Rectangle(Padding.Left + D(8), l.ScrollRect.Y, D(24), l.ScrollRect.Height), 13, l.Accent, true);
+            var badge = new RectangleF(Padding.Left + D(7), l.ScrollRect.Y + (l.ScrollRect.Height - D(26)) / 2f - D(1), D(24), D(26));
+            if (Theme.Ok(badge))
+            {
+                using var bp = Theme.Round(badge, D(5));
+                using var bf = new SolidBrush(Theme.Idle); g.FillPath(bf, bp);
+                using var be = new Pen(Color.FromArgb(150, l.Accent)); g.DrawPath(be, bp);
+            }
+            WaveText(g, l.Name, new Rectangle(Padding.Left + D(7), l.ScrollRect.Y - D(1), D(24), l.ScrollRect.Height), 13, l.Accent, true, true);
             DrawScroll(g, l, s);
             DrawOverview(g, l, s);
         }
@@ -260,9 +271,20 @@ public sealed class WaveformStrip : Control
             using var p = new Pen(CueColor, Math.Max(1, s)); g.DrawLine(p, x, r.Y, x, r.Bottom);
             using var b = new SolidBrush(CueColor); g.FillPolygon(b, [new PointF(x - 5 * s, r.Y), new PointF(x + 5 * s, r.Y), new PointF(x, r.Y + 7 * s)]);
         }
-        // fixed playhead
+        // glass overlay: a faint top highlight that fades down, cached per size (one gradient fill per lane per frame)
+        if (l.Glass == null || l.GlassRect != r)
+        {
+            l.Glass?.Dispose();
+            l.Glass = new LinearGradientBrush(r, Color.FromArgb(26, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f);
+            l.GlassRect = r;
+        }
+        g.FillRectangle(l.Glass, r);
+        // fixed playhead: soft accent halo, bright core, and a small cap marker at the top edge
+        using (var halo = new Pen(Color.FromArgb(60, l.Accent), 6 * s)) g.DrawLine(halo, r.X + centerX, r.Y, r.X + centerX, r.Bottom);
         using (var ph = new Pen(Color.White, 2 * s)) g.DrawLine(ph, r.X + centerX, r.Y, r.X + centerX, r.Bottom);
+        using (var cap = new SolidBrush(Color.White)) g.FillPolygon(cap, [new PointF(r.X + centerX - 4 * s, r.Y), new PointF(r.X + centerX + 4 * s, r.Y), new PointF(r.X + centerX, r.Y + 5 * s)]);
         using (var e = new Pen(Theme.Edge)) g.DrawRectangle(e, r.X, r.Y, r.Width - 1, r.Height - 1);
+        using (var hi = new Pen(Color.FromArgb(26, 255, 255, 255), Math.Max(1, s))) g.DrawLine(hi, r.X + 1, r.Y + 1, r.Right - 2, r.Y + 1);
     }
 
     private static bool TryColumn(in WaveInput input, long index, out WaveColumn column)
@@ -361,10 +383,11 @@ public sealed class WaveformStrip : Control
             g.DrawImageUnscaled(l.Overview!, r.Location);
             double dur = Math.Max(0.001, tr.DurationSec);
             float X(double t) => r.X + (float)(Math.Clamp(t / dur, 0, 1) * (r.Width - 1));
-            using (var played = new SolidBrush(Color.FromArgb(120, Theme.Idle))) g.FillRectangle(played, r.X, r.Y, X(l.Head) - r.X, r.Height);
+            using (var played = new SolidBrush(Color.FromArgb(140, Theme.Idle))) g.FillRectangle(played, r.X, r.Y, X(l.Head) - r.X, r.Height);
             if (inp.LoopStartSec is double ls && inp.LoopEndSec is double le && le > ls)
             { using var fill = new SolidBrush(Color.FromArgb(90, LoopColor)); g.FillRectangle(fill, X(ls), r.Y, Math.Max(2, X(le) - X(ls)), r.Height); }
             if (inp.CueSec is double cue) { using var b = new SolidBrush(CueColor); float x = X(cue); g.FillPolygon(b, [new PointF(x - 4 * s, r.Y), new PointF(x + 4 * s, r.Y), new PointF(x, r.Y + 6 * s)]); }
+            using (var glow = new Pen(Color.FromArgb(70, l.Accent), 5 * s)) g.DrawLine(glow, X(l.Head), r.Y, X(l.Head), r.Bottom);
             using var ph = new Pen(Color.White, 2 * s); g.DrawLine(ph, X(l.Head), r.Y, X(l.Head), r.Bottom);
         }
         else if (inp.Live is { } lv)
@@ -380,10 +403,13 @@ public sealed class WaveformStrip : Control
                 if (Max(inp, c0, c1, out var lo, out var mi, out var hi)) ColumnPixels(px, w, h, x, cy, lo * 1.6f * cy, mi * 1.6f * cy, hi * 2.2f * cy, BandPast);
             }
             Blit(bmp, px, w, h); g.DrawImageUnscaled(bmp, r.Location);
-            WaveText(g, "LIVE · LAST 60 s", new Rectangle(r.X + 6, r.Y, r.Width / 2, r.Height), 7, Theme.Muted);
+            var pill = new RectangleF(r.X + 4, r.Y + (r.Height - 13 * s) / 2f, 78 * s, 13 * s);
+            if (Theme.Ok(pill)) { using var pp = Theme.Round(pill, 3 * s); using var pb = new SolidBrush(Color.FromArgb(170, Theme.Idle)); g.FillPath(pb, pp); }
+            WaveText(g, "LIVE · LAST 60 s", new Rectangle(r.X + 8, r.Y, r.Width / 2, r.Height), 7, Theme.Muted);
             using var ph = new Pen(Color.White, 2 * s); g.DrawLine(ph, r.Right - 1, r.Y, r.Right - 1, r.Bottom);
         }
         using var edge = new Pen(Theme.Edge); g.DrawRectangle(edge, r.X, r.Y, r.Width - 1, r.Height - 1);
+        using var top = new Pen(Color.FromArgb(24, 255, 255, 255), Math.Max(1, s)); g.DrawLine(top, r.X + 1, r.Y + 1, r.Right - 2, r.Y + 1);
     }
 
     private static Bitmap Ensure(ref Bitmap? bmp, Size size)

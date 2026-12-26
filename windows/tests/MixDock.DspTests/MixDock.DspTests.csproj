@@ -17,6 +17,7 @@
     <Compile Include="../../src/MixDock/Audio/FxRack.cs" Link="Audio/FxRack.cs" />
     <Compile Include="../../src/MixDock/Audio/PerformanceSampler.cs" Link="Audio/PerformanceSampler.cs" />
     <Compile Include="../../src/MixDock/Platform/OutputPolicy.cs" Link="Platform/OutputPolicy.cs" />
+    <Compile Include="../../src/MixDock/Spotify/SpotifyNow.cs" Link="Spotify/SpotifyNow.cs" />
       <Compile Include="../../src/MixDock/Audio/TrackReader.cs" Link="Audio/TrackReader.cs" />
     <Compile Include="../../src/MixDock/Audio/AutoMix.cs" Link="Audio/AutoMix.cs" />
     <Compile Include="../../src/MixDock/Audio/AutoMixTempoMap.cs" Link="Audio/AutoMixTempoMap.cs" />

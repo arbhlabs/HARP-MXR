@@ -60,3 +60,34 @@ The **GameSir G7 Pro** profile extends Stick FX with these assignments:
    - If the editor jumps to an **Extra** row, the paddle is readable. Check that the order matches the profile above; if not, re-bind with Find input.
    - If nothing happens, the pad does not send that paddle to Windows in this mode. In the GameSir app (GameSir Nexus), assign the paddles to buttons you can spare, for example L3/R3 or View, and bind those instead. Mapping a paddle to an existing button duplicates it, so choose ones you do not otherwise use.
 3. Check your chosen buttons with HARP//MXR in the foreground. Background input for raw extra buttons depends on Windows and the device.
+
+## GameSir motion: gyro, tilt and flicks (2026-12-27, HARP TV remote pad)
+
+While the GameSir plays controller 2 through the HARP TV remote pad (`RemotePad`, slot 4), the pad's 6-axis IMU can drive FX. The pad
+state packet (`HM` version 2, 28 bytes) carries six extra int16 values: gyro x/y/z and accelerometer x/y/z in raw counts (GameSir G7 Pro:
+16 counts per degree/second, 8192 counts per g, the DualShock 4 scales). Version 1 packets still work and give no motion.
+
+**Mapping (config switch `GyroFx`, on by default; nothing happens without motion frames or while the pad rests):**
+
+| Motion | FX |
+|---|---|
+| Lean the right side down / left side down (roll) | the two side effects of the FX pad's current set (same as left-stick X in Stick FX) |
+| Lean forward (top edge away, pitch) | riser: build while leaning, release to drop |
+| Lean back | echo throw amount (lean further = more echo, back to rest = dry) |
+| Flick right / left | next / previous FX set |
+| Flick up | next FX target (focus deck · A · B · both) |
+| Flick down | FX clear |
+| Flick forward (push away) | echo throw pulse (320 ms) |
+| Flick back (pull toward you) | reverse pulse (300 ms) |
+
+- **Real:** lean (roll, pitch) against a rest pose learned from six still frames when the pad connects, and flicks (a fast acceleration
+  spike above 0.55 g on one axis, one trigger per movement, 260 ms cooldown, re-armed after a quiet gap so the stop of a flick never fires
+  the opposite one).
+- **Not real:** position in the room. A controller IMU has no position reference; left/right, up/down and forward/back are flicks pushed
+  that way, not held positions.
+- Tilt and flick axis names assume the sensor's own layout (X right, Y forward, Z up when flat). If the real pad's axes differ, the tilt
+  acts on another axis or the flick names swap; the mapping itself still works.
+- The PC bridge (`Tools/harp-gamepad/harp_gamepad.py`) reads the pad's vendor HID collection (usage page 0xFF00+, report 0x10/0x12,
+  marker 0xE0 at byte 4, IMU at bytes 17-28) **read-only**; `HARP_GAMESIR_GYRO_HB=1` also sends the vendor heartbeat if a firmware needs
+  it before streaming. `status.json` shows `gyro: streaming | vendor HID open ... | no GameSir HID collection found`. Wired (or whatever
+  identity exposes the vendor collection) is needed.

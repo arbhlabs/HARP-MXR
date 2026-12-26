@@ -263,4 +263,5 @@ Assert(PadMapper.Parse("LeftShoulder+RightShoulder") == (PadButton.LeftShoulder 
 }
 ControllerProfileChecks.Run(Assert);
 StickFxChecks.Run(Assert);
+GyroChecks.Run(Assert);
 Console.WriteLine($"{n} gamepad tests passed");

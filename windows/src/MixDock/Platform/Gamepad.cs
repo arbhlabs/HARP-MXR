@@ -162,6 +162,22 @@ public static class Gamepad
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return (false, default); }
     };
 #endif
+    /// <summary>Motion (gyro + accelerometer) reader: only the HARP TV remote pad (slot 4 on Linux) has one; replaceable in tests.</summary>
+#if LINUX
+    public static Func<int, (bool Ok, RemoteMotion Motion)> MotionSource = slot => slot == MixDock.Linux.RemotePad.Slot && MixDock.Linux.RemotePad.ReadMotion(out var mm) ? (true, mm) : (false, RemoteMotion.Zero);
+#else
+    public static Func<int, (bool Ok, RemoteMotion Motion)> MotionSource = _ => (false, RemoteMotion.Zero);
+#endif
+    /// <summary>Motion of the remote slot (slot 4), true only while its frames carry motion (remote-pad packet version 2).</summary>
+    public static bool ReadMotion(out RemoteMotion motion)
+    {
+        motion = default;
+        var f = MotionSource;
+        if (f == null) return false;
+        var (ok, m) = f(SlotCount - 1);
+        motion = ok ? m : default;
+        return ok;
+    }
 
     public static int Slot => SlotOf(PadRole.Mixer);
     public static int SlotOf(PadRole role) => Array.IndexOf(_roles, (int)role);

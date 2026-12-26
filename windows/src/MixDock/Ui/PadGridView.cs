@@ -62,9 +62,12 @@ public sealed class PadGridView : Control
         Color accent = s.Focus == 0 ? Theme.Cyan : Theme.Amber;
         if (!_compact)
         {
-            using var border = Theme.Round(new RectangleF(.5f, .5f, Width - 1, Height - 1), 16 * k);
-            using (var b = new SolidBrush(Theme.Surface)) g.FillPath(b, border);
+            var fb = new RectangleF(.5f, .5f, Width - 1, Height - 1);
+            using var border = Theme.Round(fb, 16 * k);
+            using (var b = Theme.VGrad(fb, Theme.PanelTop, Theme.PanelBottom)) { if (b != null) g.FillPath(b, border); else { using var sb = new SolidBrush(Theme.Surface); g.FillPath(sb, border); } }
+            using (var glow = new Pen(Theme.Alpha(accent, 46), 3 * k)) g.DrawPath(glow, border);
             using var p = new Pen(Theme.Edge); g.DrawPath(p, border);
+            using var hline = new Pen(Color.FromArgb(32, 255, 255, 255), Math.Max(1, k)); g.DrawLine(hline, fb.X + 16 * k, fb.Y + 1.5f * k, fb.Right - 16 * k, fb.Y + 1.5f * k);
         }
         int pad = D(_compact ? 6 : 16);
         float head = _compact ? D(15) : D(26), foot = _compact ? D(44) : D(56);
@@ -101,9 +104,19 @@ public sealed class PadGridView : Control
                 bool blink = s.Pending[key] && (now / 110) % 2 == 0;
                 int alpha = on ? 120 : 28;
                 alpha = (int)Math.Min(255, alpha + flash * 200 + (blink ? 110 : 0));
-                using var path = Theme.Round(r, (_compact ? 4 : 9) * k);
-                using (var fill = new SolidBrush(Color.FromArgb(alpha, mc))) g.FillPath(fill, path);
-                using (var edge = new Pen(cur ? mc : s.Filled[key] || mode is BankMode.Chord or BankMode.Drum ? Color.FromArgb(110, mc) : Theme.Edge, cur ? 1.8f * k : 1f)) g.DrawPath(edge, path);
+                float radius = (_compact ? 4 : 9) * k;
+                using var path = Theme.Round(r, radius);
+                // backlit pad: dark rubber base, accent light bleeding up from the bottom, soft glow ring when it plays
+                if (!_compact && alpha > 20) { var gb = RectangleF.Inflate(r, 1.6f * k, 1.6f * k); using var gp = Theme.Round(gb, radius + 1.5f * k); using var gpen = new Pen(Color.FromArgb((int)(Math.Min(150f, alpha * .55f)), mc), 2.2f * k); g.DrawPath(gpen, gp); }
+                using (var body = Theme.VGrad(r, Theme.Mix(Theme.KeyTop, Theme.Background, .25f), Theme.KeyBottom)) { if (body != null) g.FillPath(body, path); }
+                if (alpha > 20)
+                {
+                    // light falloff: brighter at the bottom of the pad where the LED sits
+                    using var lg = new LinearGradientBrush(new RectangleF(r.X, r.Y, Math.Max(2, r.Width), Math.Max(2, r.Height)), Color.FromArgb(0, mc), Color.FromArgb(alpha, mc), 90f);
+                    g.FillPath(lg, path);
+                }
+                using (var edge = new Pen(cur ? mc : s.Filled[key] || mode is BankMode.Chord or BankMode.Drum ? Color.FromArgb(120, mc) : Theme.Edge, cur ? 1.8f * k : 1f)) g.DrawPath(edge, path);
+                if (r.Width > 12 * k) { using var hi = new Pen(Color.FromArgb(alpha > 140 ? 110 : 46, 255, 255, 255), Math.Max(1, k)); g.DrawLine(hi, r.X + radius + 1.5f * k, r.Y + 1.4f * k, r.Right - radius - 1.5f * k, r.Y + 1.4f * k); }
                 if (s.Latched[key]) using (var ring = new Pen(Theme.Text, 1.6f * k)) { var rr = RectangleF.Inflate(r, -2.5f * k, -2.5f * k); if (Theme.Ok(rr)) { using var rp = Theme.Round(rr, 3 * k); g.DrawPath(ring, rp); } }
                 if (s.DawLit[key]) { using var dot = new SolidBrush(Theme.Text); Theme.Ellipse(g, dot, new RectangleF(r.Right - 7 * k, r.Y + 3 * k, 4 * k, 4 * k)); }
                 string label = s.Labels[key];

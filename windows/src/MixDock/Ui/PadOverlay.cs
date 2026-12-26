@@ -78,31 +78,36 @@ public sealed class PadOverlay : Control, IConsoleScale
         Rectangle RI(float x, float y, float w, float h) => Rectangle.Round(R(x, y, w, h));
         Color lit = _focus == 0 ? Theme.Cyan : Theme.Amber;
 
-        using (var border = Theme.Round(new RectangleF(.5f, .5f, Width - 1, Height - 1), 16 * DeviceDpi / 96f))
-        { using var b = new SolidBrush(Theme.Surface); g.FillPath(b, border); using var p = new Pen(Theme.Edge); g.DrawPath(p, border); }
+        var frame = new RectangleF(.5f, .5f, Width - 1, Height - 1);
+        using (var border = Theme.Round(frame, 16 * DeviceDpi / 96f))
+        { using (var b = Theme.VGrad(frame, Theme.PanelTop, Theme.PanelBottom)) { if (b != null) g.FillPath(b, border); else { using var sb = new SolidBrush(Theme.Surface); g.FillPath(sb, border); } } using var p = new Pen(Theme.Edge); g.DrawPath(p, border); using var hl = new Pen(Color.FromArgb(32, 255, 255, 255), Math.Max(1, s)); g.DrawLine(hl, frame.X + 16 * s, frame.Y + 1.5f * s, frame.Right - 16 * s, frame.Y + 1.5f * s); }
 
         Theme.TextAt(g, _shift ? "CONTROLLER  ·  SHIFT LAYER" : "CONTROLLER", RI(24, 10, 360, 24), 11, _shift ? lit : Theme.Text, true);
         Theme.TextAt(g, $"Focus: DECK {(_focus == 0 ? "A" : "B")}{(_connected ? "" : "   ·   no controller connected")}", RI(460, 10, 336, 24), 9, _connected ? lit : Theme.Muted, true);
 
-        // silhouette
-        using (var fill = new SolidBrush(Theme.Raised))
-        using (var edge = new Pen(Theme.Edge, 1.5f * s))
+        // silhouette: graphite body with a soft top light so the pad reads as a moulded object
+        using (var fill = new SolidBrush(Theme.Mix(Theme.PanelTop, Theme.Text, .04f)))
+        using (var edge = new Pen(Theme.Bevel, 1.5f * s))
         {
             foreach (var grip in new[] { R(262, 170, 112, 190), R(446, 170, 112, 190) })
             { g.FillEllipse(fill, grip); g.DrawEllipse(edge, grip); }
             using var body = Theme.Round(R(270, 128, 280, 160), 64 * s);
-            g.FillPath(fill, body); g.DrawPath(edge, body);
+            using (var bf = Theme.VGrad(R(266, 126, 288, 170), Theme.Mix(Theme.KeyTop, Theme.Text, .05f), Theme.Mix(Theme.PanelBottom, Theme.Background, .4f))) if (bf != null) g.FillPath(bf, body); else g.FillPath(fill, body);
+            g.DrawPath(edge, body);
             g.FillEllipse(fill, R(266, 182, 104, 150)); g.FillEllipse(fill, R(450, 182, 104, 150));
+            using var sheen = new Pen(Color.FromArgb(46, 255, 255, 255), 2 * s) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            Theme.Arc(g, sheen, R(290, 136, 240, 120), 200, 140);
         }
         void Shape(RectangleF r, bool on, bool round, double fillAmount = -1)
         {
-            using var b = new SolidBrush(on ? lit : Theme.Surface);
-            using var p = new Pen(on ? lit : Theme.Edge, 1.5f * s);
-            if (round) { g.FillEllipse(b, r); g.DrawEllipse(p, r); return; }
+            var baseCol = on ? lit : Theme.KeyTop;
+            using var b = new SolidBrush(baseCol);
+            using var p = new Pen(on ? lit : Theme.Bevel, 1.5f * s);
+            if (round) { g.FillEllipse(b, r); if (on) { using var gb = new SolidBrush(Color.FromArgb(70, lit)); g.FillEllipse(gb, RectangleF.Inflate(r, 2.5f * s, 2.5f * s)); g.FillEllipse(b, r); } g.DrawEllipse(p, r); return; }
             using var path = Theme.Round(r, 5 * s);
             if (fillAmount >= 0)
             {
-                using var bg = new SolidBrush(Theme.Surface); g.FillPath(bg, path);
+                using var bg = new SolidBrush(Theme.Groove); g.FillPath(bg, path);
                 if (fillAmount > 0) { var fr = new RectangleF(r.X, r.Y, r.Width * (float)fillAmount, r.Height); using var fp = Theme.Round(fr, 5 * s); using var lb = new SolidBrush(lit); g.FillPath(lb, fp); }
             }
             else g.FillPath(b, path);
