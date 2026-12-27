@@ -3,7 +3,7 @@
 # (plus dist/MixDock.dmg, the file name the GitHub release workflow uploads).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="${VERSION:-1.5.6}"
+VERSION="${VERSION:-1.5.7}"
 
 swift build -c release --arch arm64 --arch x86_64
 BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/MixDock"

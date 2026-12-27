@@ -111,8 +111,12 @@ public sealed class DeckPanel:SurfacePanel,IDeckView
         ParametersChanged?.Invoke(this,EventArgs.Empty);
     }
     public void SetStatus(string text,bool live=false){_status.Text=text;_connected=live;Invalidate();}
+    /// <summary>Intuitivity: loudness make-up for the stick filter (dB), set by the pad layer from the stick's spring; the knob path leaves it 0.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public double FilterMakeupDb { get; set; }
+    public void PushParameters()=>ParametersChanged?.Invoke(this,EventArgs.Empty);
     public DeckParameters GetParameters()=>new((Low.Value-50)*.24,(Mid.Value-50)*.24,(High.Value-50)*.24,
-        (Filter.Precise-50)/50.0,Trim.Value/100.0,Muted,LowKill.Active && !_bassCut,MidKill.Active,HighKill.Active,_bassCut);
+        (Filter.Precise-50)/50.0,Trim.Value/100.0,Muted,LowKill.Active && !_bassCut,MidKill.Active,HighKill.Active,_bassCut,FilterMakeupDb);
     public DeckState GetState()=>new(){Low=Low.Value,Mid=Mid.Value,High=High.Value,Filter=Filter.Value,Trim=Trim.Value,Mute=Muted,LastProcessName=SelectedApp is null?null:AppPicker.Key(SelectedApp.Name)};
     protected override void OnLayout(LayoutEventArgs e)
     {

@@ -326,16 +326,33 @@ public static class Gamepad
         return Math.Abs(v) >= Math.Abs(Axis(f, other)) * 1.25 ? v : 0;
     }
 
+    /// <summary>Intuitivity: at full push the stick filter sweeps only ±0.72 of the knob's range — a strong low-pass (~650 Hz)
+    /// or high-pass (~1.2 kHz), never the near-silence of the knob's end stop (180 Hz). Knob and mouse keep the full range.</summary>
+    public const double StickFilterMax = 0.72;
+    /// <summary>Intuitivity: loudness hold for the stick filter — flat make-up gain so a sweep changes tone, not volume.
+    /// The low-pass loses more energy than the high-pass, so it gets more; applied only while a stick pushes the filter.</summary>
+    public const double StickFilterLowPassMakeupDb = 4.0, StickFilterHighPassMakeupDb = 2.0;
+
     /// <summary>Filter response: re-applies a larger radial deadzone on top of the 0.15 stick deadzone, then an
-    /// expo curve out = expo*x^3 + (1-expo)*x so small moves change the filter gently. Sign preserved, 1 -> 1.</summary>
-    public static double FilterCurve(double processed, double deadzone, double expo)
+    /// expo curve out = expo*x^3 + (1-expo)*x so small moves change the filter gently. Sign preserved, maxDepth at 1 -> 1.</summary>
+    public static double FilterCurve(double processed, double deadzone, double expo, double maxDepth = 1.0)
     {
         if (processed == 0) return 0;
         double raw = StickDeadzone + Math.Abs(processed) * (1 - StickDeadzone);
         if (raw <= deadzone) return 0;
         double x = Math.Min(1, (raw - deadzone) / (1 - deadzone));
         double e = Math.Clamp(expo, 0, 1);
-        return Math.Sign(processed) * (e * x * x * x + (1 - e) * x);
+        return Math.Sign(processed) * Math.Clamp(maxDepth, 0, 1) * (e * x * x * x + (1 - e) * x);
+    }
+
+    /// <summary>Make-up gain (dB, >= 0) for the stick filter at <paramref name="stickFilter"/> (-1..1, bounded by StickFilterMax):
+    /// soft curve, 0 at rest, full at the bound. Keeps the stick filter a tone sweep at the same loudness.</summary>
+    public static double FilterMakeupDb(double stickFilter)
+    {
+        if (!double.IsFinite(stickFilter) || stickFilter == 0) return 0;
+        double t = Math.Clamp(Math.Abs(stickFilter) / StickFilterMax, 0, 1);
+        double a = t * t * (3 - 2 * t);
+        return stickFilter < 0 ? StickFilterLowPassMakeupDb * a : StickFilterHighPassMakeupDb * a;
     }
 
     /// <summary>Back-compat: raw pad axis with the new radial deadzone.</summary>

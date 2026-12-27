@@ -1,8 +1,12 @@
 # HARP//MXR: what is left (2026-12-27)
 
-Current state: `main` is the source of truth for Windows, Linux and macOS (1.5.6). GitHub release `v1.5.6` carries the Windows ZIP, the Linux tar.gz and the macOS DMG (built by `.github/workflows/release.yml`). HARP Server runs `<version>-linux1` under `/opt/harp-mxr/current`; the Server-side parts (TV equalizer, cue finder, GameSir cue pad, idle visualizer) live in `~/harp-hdmi` and are not in this repo. Rollback on the Server: `~/harp-hdmi/ROLLBACK-156.sh`.
+Current state: `main` is the source of truth for Windows, Linux and macOS (1.5.7). GitHub release `v1.5.7` carries the Windows ZIP, the Linux tar.gz and the macOS DMG (built by `.github/workflows/release.yml`). HARP Server runs `<version>-linux1` under `/opt/harp-mxr/current`; the Server-side parts (TV equalizer, cue finder, GameSir cue pad, idle visualizer) live in `~/harp-hdmi` and are not in this repo. Rollback on the Server: `~/harp-hdmi/ROLLBACK-156.sh`.
 
-## Fixed on 1.5.6 (this round)
+## Fixed on 1.5.7 (this round)
+
+- **Intuitivity: stick filter edge + loudness hold.** Full stick push on the filter now reaches ±0.72 of the knob range (low-pass ~650 Hz, high-pass ~1.2 kHz; the knob/mouse end stop stays the near-kill at 180 Hz) and a soft make-up gain follows the stick's spring (+4 dB low-pass, +2 dB high-pass) so the sweep changes tone, not volume. Code: `Gamepad.StickFilterMax`, `Gamepad.FilterMakeupDb`, `DeckParameters.FilterMakeupDb` in `DeckDsp`, `DeckPanel.FilterMakeupDb`, `MainForm.Pad.cs` (`ApplyFilter`, `ProcessAxes`). Tests: Gamepad 266, Dsp 530 (new: bounded edge, make-up dB, edge vs end stop). Not yet heard on the TV. Design law in the skill `.agents/skills/intuitivity` (copy `.claude/skills/intuitivity`).
+
+## Fixed on 1.5.6
 
 - **Same level in and out of HARP//MXR.** Opening the mixer on Spotify made the music slightly quieter because every deck started at 85 % trim (−1.4 dB). Defaults are now unity (100 %: `DeckDsp`, `DeckPanel`, `AppConfig`), and a config migration (ConfigVersion 9) moves a saved 85 % to 100 %. Master stays 100 %, the crossfader goes to deck A when deck B is empty, the soft clip is transparent below 0.80 (−1.9 dBFS), and the mixer output goes into the TV equalizer (`harp_eq`) like Spotify does. Not measured with a meter on the Server.
 - **Boot order.** After a reboot `filter-chain.service` (user unit) exited before PipeWire was ready and stayed down, which removed `harp_eq`; the Spotify speaker then started on `harp_hdmi` and bypassed the equalizer. Fix on the Server: user drop-in `filter-chain.service.d/10-harp-restart.conf` (`Restart=always`, `RestartSec=3`, starts after wireplumber/pulse) and `speaker-run.sh` waits up to 10 s for `harp_eq` before choosing a sink. Not yet proven by a real reboot.

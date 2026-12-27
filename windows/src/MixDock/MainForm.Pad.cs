@@ -107,7 +107,16 @@ public sealed partial class MainForm
     private double MsToGrid(int d, double gridBeats) { var (bpm, ph) = Tempo(d); return BeatQuant.MsToNext(ph, bpm, gridBeats); }
 
     /// <summary>Filter knob + DSP = latched fine value + spring offset.</summary>
-    private void ApplyFilter(int d) => Panel(d).Filter.SetPrecise(_filters[d].Effective);
+    private void ApplyFilter(int d)
+    {
+        var panel = Panel(d);
+        // Intuitivity (2026-12-27): the stick filter is a tone sweep at the same loudness. Make-up follows only the stick's spring,
+        // so the knob/mouse path and Auto Mix sweeps are unchanged; the bound (StickFilterMax) keeps the edge a record, not silence.
+        panel.FilterMakeupDb = Gamepad.FilterMakeupDb(_filters[d].Spring / 50.0);
+        double before = panel.Filter.Precise;
+        panel.Filter.SetPrecise(_filters[d].Effective);
+        if (panel.Filter.Precise == before) panel.PushParameters();
+    }
     private void SetFilterLatch(int d, double v) { _filters[d].Load(v); ApplyFilter(d); }
 
     private static int? DeckOf(string action, int focus, out string control)
@@ -259,7 +268,7 @@ public sealed partial class MainForm
             bool absolute = ctl == "Filter" && deck != null;
             if (!_axisDrivers.TryGetValue(axis, out var drv) || drv.Absolute != absolute)
                 _axisDrivers[axis] = drv = new AxisDriver(absolute);
-            if (absolute) { drv.SmoothMs = _config.FilterSmoothMs; v = Gamepad.FilterCurve(v, _config.FilterDeadzone, _config.FilterExpo); }
+            if (absolute) { drv.SmoothMs = _config.FilterSmoothMs; v = Gamepad.FilterCurve(v, _config.FilterDeadzone, _config.FilterExpo, Gamepad.StickFilterMax); }
             switch (ctl)
             {
                 case "Filter" when deck is int fd:

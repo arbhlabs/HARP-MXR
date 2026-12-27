@@ -198,6 +198,16 @@ Assert(PadMapper.Parse("LeftShoulder+RightShoulder") == (PadButton.LeftShoulder 
     double half = Gamepad.FilterCurve(hy, 0.22, 0.6); // x=0.5 -> 0.6*0.125+0.4*0.5 = 0.275
     Assert(Math.Abs(half - 0.275) < 0.01, $"expo: half tilt gives 0.275, got {half:0.000}");
     Assert(Gamepad.FilterCurve(hy, 0.22, 0) > half, "expo 0 is linear (more sensitive)");
+    // Intuitivity: the stick filter never reaches the knob's end stop, and its make-up gain holds the level at the edge
+    double full = Gamepad.FilterCurve(fy, 0.22, 0.6, Gamepad.StickFilterMax);
+    Assert(Math.Abs(full - Gamepad.StickFilterMax) < 1e-9 && Math.Abs(Gamepad.FilterCurve(-fy, 0.22, 0.6, Gamepad.StickFilterMax) + Gamepad.StickFilterMax) < 1e-9,
+        "stick filter is bounded at full tilt (never the near-silent end stop)");
+    Assert(Gamepad.StickFilterMax is > 0.6 and < 0.8, "stick filter bound keeps a strong but musical sweep");
+    Assert(Gamepad.FilterMakeupDb(0) == 0 && Math.Abs(Gamepad.FilterMakeupDb(-Gamepad.StickFilterMax) - 4.0) < 1e-9 && Math.Abs(Gamepad.FilterMakeupDb(Gamepad.StickFilterMax) - 2.0) < 1e-9,
+        "stick filter make-up: 0 at rest, +4 dB low-pass edge, +2 dB high-pass edge");
+    double mk = 0; bool mkMono = true;
+    for (double s = 0.05; s <= Gamepad.StickFilterMax + 1e-9; s += 0.05) { double g = Gamepad.FilterMakeupDb(-s); if (g < mk) mkMono = false; mk = g; }
+    Assert(mkMono && mk <= Gamepad.StickFilterLowPassMakeupDb, "filter make-up rises smoothly to the bound");
     double prev = 0; bool mono = true;
     for (int k = 23; k <= 100; k++) { var (_, sy) = Gamepad.Stick(0, (short)(32767 * k / 100.0)); double c = Gamepad.FilterCurve(sy, 0.22, 0.6); if (c < prev) mono = false; prev = c; }
     Assert(mono, "filter curve monotonic (no jumps)");

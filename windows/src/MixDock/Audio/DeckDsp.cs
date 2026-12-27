@@ -4,7 +4,7 @@ namespace MixDock.Audio;
 
 public sealed record DeckParameters(double LowDb = 0, double MidDb = 0,
     double HighDb = 0, double Filter = 0, double Trim = 1.0, bool Mute = false,
-    bool LowKill = false, bool MidKill = false, bool HighKill = false, bool BassCut = false);
+    bool LowKill = false, bool MidKill = false, bool HighKill = false, bool BassCut = false, double FilterMakeupDb = 0);
 
 /// <summary>
 /// Per-deck EQ / filter / auto-gain / trim. Runs on the render thread; the UI swaps immutable parameters atomically.
@@ -76,12 +76,14 @@ public sealed class DeckDsp
         }
         bool ag = _autoGain;
         double agTarget = ag ? Math.Pow(10, Volatile.Read(ref _agDb) / 20) : 1;
+        double makeupTarget = Math.Pow(10, Math.Clamp(p.FilterMakeupDb, 0, 6) / 20);
         double localPeak = 0;
         // Filter runs on a continuous (double) value that glides toward the target in 64-frame steps, with
         // coefficients rebuilt per step: fractional pad sweeps and fine creeps are heard without zipper steps.
         for (int start = 0; start < input.Length; start += FilterStep * 2)
         {
             if (_filterNow != target || _filterBuilt != _filterNow) StepFilter(target);
+            _makeupNow += (makeupTarget - _makeupNow) * FilterGlide;
             bool useFilter = Math.Abs(_filterNow) > 0.002;
             int end = Math.Min(input.Length, start + FilterStep * 2);
             for (int i = start; i + 1 < end; i += 2)
@@ -96,7 +98,7 @@ public sealed class DeckDsp
                 {
                     double x = ch == 0 ? l0 : r0;
                     for (int band = 0; band < 3; band++) x = _eq[ch, band].Process((float)x);
-                    if (useFilter) x = _filter[ch].Process((float)x);
+                    if (useFilter) x = _filter[ch].Process((float)x) * _makeupNow;
                     float v = (float)(x * _agSmooth * _smoothGain);
                     output[i + ch] = v;
                     localPeak = Math.Max(localPeak, Math.Abs(v));
@@ -109,7 +111,7 @@ public sealed class DeckDsp
 
     private const int FilterStep = 64;
     private static readonly double FilterGlide = 1 - Math.Exp(-FilterStep / (SampleRate * 0.010));   // ~10 ms glide
-    private double _filterNow, _filterBuilt = double.NaN;
+    private double _filterNow, _filterBuilt = double.NaN, _makeupNow = 1;
     /// <summary>Filter value actually applied right now (-1..1), after the glide.</summary>
     public double FilterNow => _filterNow;
 

@@ -66,6 +66,11 @@ Assert(Level(new(Filter:-1, Trim:1), 9000) < Level(new(Filter:0, Trim:1), 9000) 
     "low-pass filter suppresses 9kHz");
 Assert(Level(new(Filter:1, Trim:1), 100) < Level(new(Filter:0, Trim:1), 100) / 12,
     "high-pass filter suppresses 100Hz");
+// Intuitivity: the stick filter edge (0.72) stays a record and its make-up gain holds the level (knob end stop 1.0 stays the kill)
+Assert(Math.Abs(20 * Math.Log10(Level(new(Filter: -0.72, Trim: 1, FilterMakeupDb: 4.0), 300) / Level(new(Filter: -0.72, Trim: 1), 300)) - 4.0) < 0.3,
+    "filter make-up raises the low-passed level by 4 dB");
+Assert(Level(new(Filter: -0.72, Trim: 1), 300) > Level(new(Filter: -1, Trim: 1), 300) * 1.5,
+    "stick low-pass edge (0.72) keeps music where the knob end stop (1.0) nearly mutes it");
 Assert(Level(new(Mute:true, Trim:1), 1000) < .003,
     "mute smooths to silence");
 var ring = new SampleRing(4);

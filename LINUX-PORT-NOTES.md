@@ -109,3 +109,11 @@ lets go, and while the remote is present the Xbox pad takes the mixer role.
   `HARP MXR.app` + `HARP-MXR.dmg`; releases now default to 1.5.6.
 - Release 1.5.6: Windows ZIP, Linux tar.gz, macOS universal DMG. Tests: Dsp 528, Gamepad 262, Pad 450, Sync 72, Routing 66, AudioTiming 23, Remote 22,
   Waveform 91; macOS `swift test` 24.
+## 1.5.7 intuitivity: stick filter bound + loudness hold (2026-12-27)
+
+- **Stick filter edge.** Full stick push on the filter (`Focus.Filter`) now maps to ±0.72 of the knob range (`Gamepad.StickFilterMax`, passed to
+  `Gamepad.FilterCurve(..., maxDepth)` from `MainForm.Pad.cs`): low-pass ~650 Hz, high-pass ~1.2 kHz. The knob/mouse path and Auto Mix sweeps keep
+  the full range (180 Hz end stop). A soft make-up gain follows the stick's spring only (`Gamepad.FilterMakeupDb` +4 dB low-pass / +2 dB high-pass at
+  the bound → `DeckPanel.FilterMakeupDb` → `DeckParameters.FilterMakeupDb` → `DeckDsp` glides it at the filter's 10 ms step), so a sweep changes
+  tone, not volume. Tests: Gamepad 266, Dsp 530, Pad 450, Sync 72, Routing 66, AudioTiming 23, Remote 22, Waveform 91. Skill: `intuitivity`
+  (`~/.agents/skills/intuitivity`, copy in `~/.claude/skills/intuitivity`).
