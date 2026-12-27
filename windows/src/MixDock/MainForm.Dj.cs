@@ -64,7 +64,7 @@ public sealed partial class MainForm
         }
 
         // ---------------- header: identity · output · master · system status · tools · emergency
-        LabelAt("HARP//MXR",10,4,126,28,14,Theme.Text);
+        dj.Place(new BrandMark(),10,4,126,28,14);
         _outputs.DrawMode=DrawMode.OwnerDrawFixed;_outputs.DrawItem+=(_,e)=>{using var bg=new SolidBrush(Theme.Idle);e.Graphics.FillRectangle(bg,e.Bounds);string text=e.Index>=0?_outputs.Items[e.Index]?.ToString()??"Output":"Select master output";TextRenderer.DrawText(e.Graphics,text,_outputs.Font,e.Bounds,Theme.Text,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);};
         _outputs.DropDownStyle=ComboBoxStyle.DropDownList; _outputs.BackColor=Theme.Idle;_outputs.ForeColor=Theme.Text;
         _outputs.AccessibleName="Master output device";

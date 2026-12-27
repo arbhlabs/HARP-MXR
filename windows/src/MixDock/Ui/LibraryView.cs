@@ -34,10 +34,38 @@ public sealed class LibraryView : Panel
     {
         _preview=preview;_defaultDeck=defaultDeck is 0 or 1 ? defaultDeck : 0;
         BackColor=Theme.Surface;AccessibleName=defaultDeck==1?"Track library (deck B)":"Track library (deck A)";
+        var accent=_defaultDeck==1?Theme.Amber:Theme.Cyan;
+        _search.BackColor=Theme.Idle;
+        _list.BackColor=Theme.Idle;
         _list.OwnerDraw=true;
-        _list.DrawColumnHeader+=(_,e)=>{using var bg=new SolidBrush(Theme.Raised);e.Graphics.FillRectangle(bg,e.Bounds);TextRenderer.DrawText(e.Graphics,e.Header!.Text,Font,e.Bounds,Theme.Muted,TextFormatFlags.Left|TextFormatFlags.VerticalCenter);};
+        // 1.5.8 hardware finish, matching the restyled console: gradient header strip, framed rows with an accent bar on the selected track.
+        _list.DrawColumnHeader+=(_,e)=>
+        {
+            var r=e.Bounds;if(r.Width<2||r.Height<2)return;
+            var g=e.Graphics;
+            using(var bg=Theme.VGrad(new RectangleF(r.X,r.Y,r.Width,Math.Max(2,r.Height-1)),Theme.PanelTop,Theme.PanelBottom))
+            { if(bg!=null)g.FillRectangle(bg,r.X,r.Y,r.Width,Math.Max(1,r.Height-1)); else { using var sb=new SolidBrush(Theme.Raised);g.FillRectangle(sb,r); } }
+            using(var line=new Pen(Theme.Edge))g.DrawLine(line,r.X,r.Bottom-1,r.Right-1,r.Bottom-1);
+            using(var hi=new Pen(Color.FromArgb(34,255,255,255)))g.DrawLine(hi,r.X+1,r.Y+1,r.Right-2,r.Y+1);
+            TextRenderer.DrawText(g,e.Header!.Text,_list.Font,new Rectangle(r.X+2,r.Y,r.Width-4,r.Height-1),Theme.Muted,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPadding);
+        };
         _list.DrawItem+=(_,e)=>{if(_list.View!=View.Details)e.DrawDefault=true;};
-        _list.DrawSubItem+=(_,e)=>{using var bg=new SolidBrush(e.Item!.Selected?Theme.Raised:Theme.Surface);e.Graphics.FillRectangle(bg,e.Bounds);TextRenderer.DrawText(e.Graphics,e.SubItem!.Text,Font,e.Bounds,Theme.Text,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);};
+        _list.DrawSubItem+=(_,e)=>
+        {
+            var g=e.Graphics;var r=e.Bounds;if(r.Width<1||r.Height<2)return;
+            bool sel=e.Item!.Selected,track=e.ColumnIndex==0;
+            Color top=sel?Theme.Mix(accent,Theme.KeyTop,.80f):Theme.Mix(Theme.Surface,Theme.Raised,.30f);
+            Color bot=sel?Theme.Mix(accent,Theme.KeyBottom,.84f):Theme.Idle;
+            using(var bg=Theme.VGrad(new RectangleF(r.X,r.Y,r.Width,r.Height-1),top,bot))
+            { if(bg!=null)g.FillRectangle(bg,r.X,r.Y,r.Width,r.Height-1); else { using var sb=new SolidBrush(top);g.FillRectangle(sb,r.X,r.Y,r.Width,r.Height-1); } }
+            using(var sep=new Pen(Theme.Alpha(Theme.Edge,150)))g.DrawLine(sep,r.X,r.Bottom-1,r.Right-1,r.Bottom-1);
+            if(track)
+            {
+                using var bar=new SolidBrush(sel?accent:Theme.Alpha(accent,70));
+                g.FillRectangle(bar,r.X+1,r.Y+3,Math.Max(2,r.Height/10),Math.Max(1,r.Height-7));
+            }
+            TextRenderer.DrawText(g,e.SubItem!.Text,_list.Font,new Rectangle(r.X+(track?10:2),r.Y,r.Width-(track?12:4),r.Height-1),track||sel?Theme.Text:Theme.Muted,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPadding);
+        };
         _list.Columns.Add("TRACK / FILE",330);_list.Columns.Add("BPM",55);_list.Columns.Add("KEY",55);_list.Columns.Add("TIME",65);
         Controls.AddRange([_search,_add,Browse,_loadA,_loadB,_list]);
         if(!preview)try{if(File.Exists(_path))_paths.AddRange(JsonSerializer.Deserialize<string[]>(File.ReadAllText(_path))??[]);}catch(Exception ex)when(ex is IOException or JsonException or UnauthorizedAccessException){Log.Write("Library: "+ex.Message);}

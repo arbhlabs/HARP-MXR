@@ -58,10 +58,16 @@ public sealed partial class MainForm
         // the ring sits in the 4-unit gutter around the focused deck column, so no control covers it
         float x = (dj.Width - 1366*s)/2 + (DeckX(0) - 4 + (DeckX(1) - DeckX(0))*_focusPosition)*s;
         float y = (dj.Height - 768*s)/2 + (DeckTop - 4)*s;
-        using var ring = Theme.Round(new RectangleF(x, y, (DeckWidth + 8)*s, (DeckBottom - DeckTop + 4)*s), 4*s);
-        using var pen = new Pen(_focusTarget == 0 ? Theme.Cyan : Theme.Amber, Math.Max(1, 1.6f*s));
+        var accent = _focusTarget == 0 ? Theme.Cyan : Theme.Amber;
+        var box = new RectangleF(x, y, (DeckWidth + 8)*s, (DeckBottom - DeckTop + 4)*s);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.DrawPath(pen, ring);
+        // 1.5.8 hardware finish: a soft backlight halo behind the crisp line and an inner white hairline, so focus reads as a lit bezel.
+        using (var glow = Theme.Round(RectangleF.Inflate(box, 1.5f*s, 1.5f*s), 5.5f*s))
+        using (var halo = new Pen(Theme.Alpha(accent, 44), Math.Max(2f, 3.2f*s))) g.DrawPath(halo, glow);
+        using (var ring = Theme.Round(box, 4*s))
+        using (var pen = new Pen(accent, Math.Max(1, 1.6f*s))) g.DrawPath(pen, ring);
+        using (var inner = Theme.Round(RectangleF.Inflate(box, -1.4f*s, -1.4f*s), 3*s))
+        using (var lip = new Pen(Color.FromArgb(46, 255, 255, 255), Math.Max(1f, .9f*s))) g.DrawPath(lip, inner);
     }
 
     private void RefreshControllerFeedback(PadFrame frame, bool connected, bool shift)

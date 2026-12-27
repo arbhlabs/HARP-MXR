@@ -1,8 +1,12 @@
 # HARP//MXR: what is left (2026-12-27)
 
-Current state: `main` is the source of truth for Windows, Linux and macOS (1.5.7). GitHub release `v1.5.7` carries the Windows ZIP, the Linux tar.gz and the macOS DMG (built by `.github/workflows/release.yml`). HARP Server runs `<version>-linux1` under `/opt/harp-mxr/current`; the Server-side parts (TV equalizer, cue finder, GameSir cue pad, idle visualizer) live in `~/harp-hdmi` and are not in this repo. Rollback on the Server: `~/harp-hdmi/ROLLBACK-156.sh`.
+Current state: `main` is the source of truth for Windows, Linux and macOS (1.5.8). GitHub release `v1.5.8` carries the Windows ZIP, the Linux tar.gz and the macOS DMG (built by `.github/workflows/release.yml`). HARP Server runs `<version>-linux1` under `/opt/harp-mxr/current`; the Server-side parts (TV equalizer, cue finder, GameSir cue pad, idle visualizer) live in `~/harp-hdmi` and are not in this repo. Rollback on the Server: `~/harp-hdmi/ROLLBACK-156.sh`.
 
-## Fixed on 1.5.7 (this round)
+## Fixed on 1.5.8 (this round)
+
+- **Console look, last flat parts.** The track library is restyled to the 1.5.5 hardware finish (`Ui/LibraryView.cs`): gradient header strip with hairline bevel, framed rows with a bottom separator, an accent bar beside every track (bright on the selected row) and an accent-tinted selected row (cyan deck A / amber deck B); metadata reads muted until the track is selected. The deck focus ring (`MainForm.Feedback.cs` `PaintFocusRing`) is now a soft backlight halo behind the crisp line plus an inner white hairline. The top-bar wordmark is a painted `BrandMark` (`Ui/DjLayout.cs`) with the `//` in amber. Builds on Windows and Linux (linux publish check); PadTests 450, ShotTests pass; not seen on the TV or on a HiDPI screen.
+
+## Fixed on 1.5.7
 
 - **Intuitivity: stick filter edge + loudness hold.** Full stick push on the filter now reaches ±0.72 of the knob range (low-pass ~650 Hz, high-pass ~1.2 kHz; the knob/mouse end stop stays the near-kill at 180 Hz) and a soft make-up gain follows the stick's spring (+4 dB low-pass, +2 dB high-pass) so the sweep changes tone, not volume. Code: `Gamepad.StickFilterMax`, `Gamepad.FilterMakeupDb`, `DeckParameters.FilterMakeupDb` in `DeckDsp`, `DeckPanel.FilterMakeupDb`, `MainForm.Pad.cs` (`ApplyFilter`, `ProcessAxes`). Tests: Gamepad 266, Dsp 530 (new: bounded edge, make-up dB, edge vs end stop). Not yet heard on the TV. Design law in the skill `.agents/skills/intuitivity` (copy `.claude/skills/intuitivity`).
 

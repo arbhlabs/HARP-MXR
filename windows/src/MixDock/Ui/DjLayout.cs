@@ -57,6 +57,29 @@ public sealed class DjLayout : Panel, IConsoleScale
     protected override void Dispose(bool disposing){base.Dispose(disposing);if(disposing)foreach(var font in _ownedFonts.Values)font.Dispose();}
 }
 
+/// <summary>Top-bar wordmark: HARP//MXR with the slashes in amber, drawn at the console scale like the restyled controls.</summary>
+public sealed class BrandMark : Control
+{
+    public BrandMark() { DoubleBuffered = true; ResizeRedraw = true; BackColor = Theme.Background; AccessibleName = "HARP//MXR"; }
+    protected override void OnPaint(PaintEventArgs e) => Theme.Guard(() => PaintCore(e), "BrandMark", this);
+    private void PaintCore(PaintEventArgs e)
+    {
+        if (Width < 8 || Height < 6) return;
+        var g = e.Graphics; float s = UiMetrics.Scale(this);
+        g.Clear(Parent?.BackColor ?? Theme.Background);
+        using var font = Theme.PixelFont(14, s, true);
+        int x = 0;
+        void Seg(string text, Color color)
+        {
+            int w = TextRenderer.MeasureText(text, font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
+            TextRenderer.DrawText(g, text, font, new Rectangle(x, 0, w + 2, Height), color,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            x += w;
+        }
+        Seg("HARP", Theme.Text); Seg("//", Theme.Amber); Seg("MXR", Theme.Text);
+    }
+}
+
 public sealed class JogView : Control
 {
     public Func<(double Bpm, double Phase)>? Read;

@@ -13,7 +13,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>harp-mxr</AssemblyName>
     <RootNamespace>MixDock</RootNamespace>
-    <Version>1.5.7</Version>
+    <Version>1.5.8</Version>
     <Product>HARP//MXR</Product>
     <Company>ARBH Labs</Company>
     <DefineConstants>$(DefineConstants);LINUX</DefineConstants>

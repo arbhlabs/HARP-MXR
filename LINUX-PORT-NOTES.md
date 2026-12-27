@@ -117,3 +117,12 @@ lets go, and while the remote is present the Xbox pad takes the mixer role.
   the bound → `DeckPanel.FilterMakeupDb` → `DeckParameters.FilterMakeupDb` → `DeckDsp` glides it at the filter's 10 ms step), so a sweep changes
   tone, not volume. Tests: Gamepad 266, Dsp 530, Pad 450, Sync 72, Routing 66, AudioTiming 23, Remote 22, Waveform 91. Skill: `intuitivity`
   (`~/.agents/skills/intuitivity`, copy in `~/.claude/skills/intuitivity`).
+
+## 1.5.8 console look: library, focus ring, wordmark (2026-12-27)
+
+- **Track library** (`windows/src/MixDock/Ui/LibraryView.cs`, shared by Windows and Linux): gradient column header with a top highlight and bottom hairline,
+  framed rows with a separator line, an accent bar on the left of every track (bright `Theme.Cyan`/`Theme.Amber` by deck when selected), accent-tinted
+  selected row, muted metadata until selected, search box on the idle slate.
+- **Deck focus ring** (`MainForm.Feedback.cs` `PaintFocusRing`): a translucent backlight halo outside the crisp accent line plus an inner white hairline.
+- **Top-bar wordmark**: `BrandMark` (`Ui/DjLayout.cs`) paints HARP//MXR at the console scale with the `//` in amber; replaces the flat header label.
+- Version 1.5.8 (Windows, Linux csproj, macOS bundle.sh). Windows build clean, Linux self-contained build clean, PadTests 450, ShotTests pass. Not yet seen on the TV.
