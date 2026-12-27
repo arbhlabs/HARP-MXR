@@ -1,6 +1,6 @@
 # HARP//MXR: what is left (2026-12-27)
 
-Current state: `main` is the source of truth for Windows, Linux and macOS (1.5.8). GitHub release `v1.5.8` carries the Windows ZIP, the Linux tar.gz and the macOS DMG (built by `.github/workflows/release.yml`). HARP Server runs `<version>-linux1` under `/opt/harp-mxr/current`; the Server-side parts (TV equalizer, cue finder, GameSir cue pad, idle visualizer) live in `~/harp-hdmi` and are not in this repo. Rollback on the Server: `~/harp-hdmi/ROLLBACK-156.sh`.
+Current state: `main` is the source of truth for Windows, Linux and macOS (1.5.8). GitHub release `v1.5.8` carries the Windows ZIP, the Linux tar.gz and the macOS DMG (built by `.github/workflows/release.yml`). HARP Server runs `1.5.8-linux1` under `/opt/harp-mxr/current` (deployed 2026-12-27, guards 10 PASS, e2e 20 PASS; backup `~/harp-hdmi/backup-158`); the Server-side parts (TV equalizer, cue finder, GameSir cue pad, idle visualizer) live in `~/harp-hdmi` and are not in this repo. Rollback on the Server: `~/harp-hdmi/ROLLBACK-156.sh`.
 
 ## Fixed on 1.5.8 (this round)
 
