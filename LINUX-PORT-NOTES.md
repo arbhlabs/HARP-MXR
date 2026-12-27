@@ -99,3 +99,13 @@ lets go, and while the remote is present the Xbox pad takes the mixer role.
   gets `gyro`. `harp_remote.py` accepts 7 or 13 state values and forwards v2 when 13 arrive.
 - **FX latency:** stick/FX-pad effects run at the output stage (`MasterMixer` after the look-ahead), so controller FX are instant; the link
   is the only delay (60 Hz stream, tailscale round trip, 16 ms pad timer).
+## 1.5.6 unity deck trim, macOS look, release 1.5.6 (2026-12-27)
+
+- **Same level in and out of the mixer.** Each deck started at 85 % trim (−1.4 dB: `DeckParameters.Trim`, `DeckDsp._smoothGain`), so opening HARP//MXR on
+  Spotify was audibly quieter than Spotify straight into the TV equalizer. Defaults are now 1.0 / 100 % (`DeckDsp.cs`, `DeckPanel.cs` Trim `ResetValue=100`,
+  `AppConfig.DeckState.Trim = 100`); ConfigVersion 9 migration turns a saved 85 % into 100 %. `MainForm.UiCheck` trim key check compares against .995.
+  Master default stays 100 %, the mixer output already goes to `harp_eq` (`mixer_open`), crossfader on A when deck B is empty (1.5.3).
+- **macOS look** (`macos/Sources/MixDockApp/Skin.swift`, `Views.swift`): native SwiftUI materials, Canvas knobs/meters/faders, HARP//MXR branding,
+  `HARP MXR.app` + `HARP-MXR.dmg`; releases now default to 1.5.6.
+- Release 1.5.6: Windows ZIP, Linux tar.gz, macOS universal DMG. Tests: Dsp 528, Gamepad 262, Pad 450, Sync 72, Routing 66, AudioTiming 23, Remote 22,
+  Waveform 91; macOS `swift test` 24.

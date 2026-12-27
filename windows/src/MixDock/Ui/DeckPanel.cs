@@ -22,7 +22,7 @@ public sealed class DeckPanel:SurfacePanel,IDeckView
         Mid=new(){Caption="MID",Accent=Theme.Green,AccessibleName="Mid EQ"},
         Low=new(){Caption="LOW",Accent=Theme.Amber,AccessibleName="Low EQ"},
         Filter=new(){Caption="FILTER",AccessibleName="Filter, low-pass to high-pass"};
-    public readonly Fader Trim=new(){Vertical=true,AccessibleName="Deck trim",ResetValue=85};
+    public readonly Fader Trim=new(){Vertical=true,AccessibleName="Deck trim",ResetValue=100};
     public readonly StudioButton HighKill=new(){Text="KILL",AccessibleName="Kill high frequencies"},
         MidKill=new(){Text="KILL",AccessibleName="Kill mid frequencies"},LowKill=new(){Text="KILL",AccessibleName="Kill low frequencies"};
     public readonly PadRow Pads=new();

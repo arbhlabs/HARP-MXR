@@ -71,7 +71,7 @@ public sealed partial class MainForm
                 Key(p.Filter,Keys.Home);Check(Math.Abs(dsp.Parameters.Filter)<1e-9,$"Deck {d}: filter Home resets");
                 Mouse(p.Filter,"OnMouseDown",25,25);Mouse(p.Filter,"OnMouseMove",25,0);Mouse(p.Filter,"OnMouseUp",25,0);
                 Check(dsp.Parameters.Filter>0,$"Deck {d}: drag filter reaches DSP");Key(p.Filter,Keys.Home);
-                Key(p.Trim,Keys.Down);Check(dsp.Parameters.Trim<.85,$"Deck {d}: trim key reaches DSP");Key(p.Trim,Keys.Home);
+                Key(p.Trim,Keys.Down);Check(dsp.Parameters.Trim<.995,$"Deck {d}: trim key reaches DSP");Key(p.Trim,Keys.Home);
                 ((StudioButton)p.MuteControl).PerformClick();Check(dsp.Parameters.Mute,$"Deck {d}: mute reaches DSP");((StudioButton)p.MuteControl).PerformClick();
                 _cues[d].PerformClick();Check(_engine.CueId==null,$"Deck {d}: cue preview opens no device");
             }

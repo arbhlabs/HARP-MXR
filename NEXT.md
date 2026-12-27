@@ -1,18 +1,31 @@
 # HARP//MXR: what is left (2026-12-27)
 
-Current state: Windows 1.5.0 is the released build; the Linux native port is 1.5.5-linux1 on HARP Server (branch `feat/linux-native`, not merged to `main`); the macOS app is a Swift preview. Everything below is open; nothing here blocks rollback (`~/harp-hdmi/ROLLBACK-155.sh` on the Server).
+Current state: `main` is the source of truth for Windows, Linux and macOS (1.5.6). GitHub release `v1.5.6` carries the Windows ZIP, the Linux tar.gz and the macOS DMG (built by `.github/workflows/release.yml`). HARP Server runs `<version>-linux1` under `/opt/harp-mxr/current`; the Server-side parts (TV equalizer, cue finder, GameSir cue pad, idle visualizer) live in `~/harp-hdmi` and are not in this repo. Rollback on the Server: `~/harp-hdmi/ROLLBACK-156.sh`.
+
+## Fixed on 1.5.6 (this round)
+
+- **Same level in and out of HARP//MXR.** Opening the mixer on Spotify made the music slightly quieter because every deck started at 85 % trim (−1.4 dB). Defaults are now unity (100 %: `DeckDsp`, `DeckPanel`, `AppConfig`), and a config migration (ConfigVersion 9) moves a saved 85 % to 100 %. Master stays 100 %, the crossfader goes to deck A when deck B is empty, the soft clip is transparent below 0.80 (−1.9 dBFS), and the mixer output goes into the TV equalizer (`harp_eq`) like Spotify does. Not measured with a meter on the Server.
+- **Boot order.** After a reboot `filter-chain.service` (user unit) exited before PipeWire was ready and stayed down, which removed `harp_eq`; the Spotify speaker then started on `harp_hdmi` and bypassed the equalizer. Fix on the Server: user drop-in `filter-chain.service.d/10-harp-restart.conf` (`Restart=always`, `RestartSec=3`, starts after wireplumber/pulse) and `speaker-run.sh` waits up to 10 s for `harp_eq` before choosing a sink. Not yet proven by a real reboot.
+- **macOS look.** The Swift app has the HARP//MXR skin (native SwiftUI materials, Canvas knobs/meters/faders, warm palette), the HARP//MXR name, and builds `HARP MXR.app` / `HARP-MXR.dmg`. It compiles and `swift test` passes (24 tests) on a macOS runner; it has not been seen on a Mac.
+- **TV Spotify (Server).** Cues record the live app stream again (no mic fallback; 6 cues appear about 10–15 s after a track starts); Stop button in the controls (`sp_cmd` `stop` = pause + seek 0); cue points show their GameSir button (X, Y, LB, RB, L3, R3); idle visualizer after 45 s with no input while Spotify plays (`harp-visualizer.service`, `harp_vis`, `HarpVisualizer.qml`); equalizer presets with lower preamp peaks and a v2 Tune (22 tones, room target, ±5 dB limits).
 
 ## Release and repo
 
-1. **Merge `feat/linux-native` to `main`.** The GitHub landing page still shows `main` (Windows-only README, old CI). `feat/linux-native` has the Linux build, the 1.5.3-1.5.5 features (audio fixes, GameSir remote pad, console look, Spotify card + LIKE, GameSir motion), the new README and the three-platform workflows. Check `release.yml`: once merged, the next release builds Windows + Linux + macOS. Tests on the branch: DspTests 522, GamepadTests 262; Linux e2e 20/20; Windows build OK.
-2. **Versions are not aligned.** `windows/src/MixDock/MixDock.csproj` says 1.5.0, `linux/HarpMxr.Linux.csproj` says 1.5.5, macOS uses `VERSION` (default 1.0.0). `release.yml` takes the version from the Windows project and passes it to all three; bump the Windows version to 1.5.5 (or bump all three) when releasing so the assets match the code.
-3. **GitHub repo polish (in the web UI, not in git):** set the About description ("Two-deck DJ mixer you drive with a game controller. Windows, Linux, macOS."), topics (dj, mixer, gamepad, spotify, linux, windows, macOS), and confirm Releases show the three assets. Refresh the screenshots in `docs/images/` after the next look round.
-4. **macOS release build is unproven.** `release.yml` runs `macos/scripts/bundle.sh` on a macos-15 runner and attaches `HARP-MXR-<version>-macos-universal.dmg`; the script (universal `swift build`, icon, ad-hoc codesign, `hdiutil`) has not been run on a GitHub runner yet. Run the workflow by hand (`workflow_dispatch`) once to confirm. The DMG is ad-hoc signed, not notarized.
-5. **Windows release does not contain 1.5.3-1.5.5 yet** (version 1.5.0). The shared code builds and the Windows tests pass on the branch; only the release bump is missing.
+1. **macOS DMG is ad-hoc signed, not notarized.** Gatekeeper needs right-click → Open (see `macos/packaging/FIRST-OPEN.txt`). Notarization needs an Apple Developer ID.
+2. **macOS look is unseen on real hardware.** Check on a Mac: window materials, knob/meter Canvas scaling on Retina, font sizes, `HARP MXR.app` dock name/icon, DMG layout.
+3. **GitHub repo polish (web UI):** About description and topics (dj, mixer, gamepad, spotify, linux, windows, macos); refresh `docs/images/` after the next look round.
+4. **Branch `feat/linux-native`** is merged into `main` and can be deleted; `feat/macos-look` too.
 
-## macOS (Swift preview) to parity
+## TV Spotify leftovers (Server)
 
-The Swift package in `macos/` (SwiftUI, AVAudioEngine, CoreMIDI, GameController) has: two decks from files or live app capture (macOS 14.4+), 3-band EQ with kills, filter, gain, tempo, loop, four hot cues, SPACE/ECHO/REVERB effects, crossfader, master, Sync and Tap BPM, beat grids, live BPM detection, Xbox controller with Shift layer, MIDI learn, tests (`swift test`).
+- **Stale stream after a song change** ("old song kept playing"): not reproduced and not root-caused. One suspect was the boot-order problem above (speaker on `harp_hdmi` without `harp_eq`); watch for it again and capture `journalctl -u harp-connect -u harp-tv` + PipeWire links at the moment it happens.
+- **Equalizer sound:** new curves and Tune are covered by offline tests only (`test_eq_tune.py`, `tv-eq`, `tv-apps-on-eq`); listen on the TV with music and pick a preset or run Tune, then judge the bass and loudness.
+- **Visualizer:** verified with screenshots on HDMI-A-1, hides on key press, qml6 45–57 % of one core at 30 fps (poll now 25 fps, not re-measured). No `check.sh` guard yet. Idle timeout can be changed with `POST 127.0.0.1:8840/cfg {"idle_s":N}` (default 45).
+- **GameSir cue buttons on the real pad:** untested with the GameSir in app mode; the mapping is in `/opt/harp-remote/harp_remote.py` (`PAD["spotify"]`). The Stop button was not clicked live.
+
+## macOS (Swift) to parity
+
+Has: two decks from files or live app capture (macOS 14.4+), 3-band EQ with kills, filter, gain, tempo, loop, four hot cues, SPACE/ECHO/REVERB effects, crossfader, master, Sync and Tap BPM, beat grids, live BPM detection, Xbox controller with Shift layer, MIDI learn, tests (`swift test`).
 
 Missing for parity with Windows/Linux:
 
@@ -20,26 +33,25 @@ Missing for parity with Windows/Linux:
 - The 29-effect sets and Stick FX / FX Pad controller profiles, GameSir paddles.
 - Spotify now playing + LIKE (needs a HARP Connect equivalent on macOS; none exists yet).
 - GameSir remote pad + motion, Live TV/TV-tile integration.
-- The 1.5.5 console look (key caps, LED knobs, meters, backlit pads); the Swift UI is still the older flat style.
-- Renaming leftovers: the header text says "MIXDOCK" (`Views.swift`), `Info.plist` `CFBundleName` is MixDock, `bundle.sh` builds `MixDock.app`/`MixDock.dmg` (the release workflow renames only the DMG), bundle id `com.arbhlabs.mixdock`.
+- Bundle id is still `com.arbhlabs.mixdock`.
 
 ## Auto Mix quality
 
-Today: nine transition styles, planner and director unit tests (`SyncTests`), MIX NOW, SKIP, per-control takeover during a transition, "pick next track from library" suggestion. A render check exists in `AutoMixRenderChecks` (not run on Linux, see below).
+Today: nine transition styles, planner and director unit tests (`SyncTests`), MIX NOW, SKIP, per-control takeover during a transition, "pick next track from library" suggestion. A render check exists in `AutoMixRenderChecks` (not run on Linux).
 
 Open:
 
 - **Beat-synced transitions on live decks.** Live streams have no known track end; Auto Mix relies on MIX NOW or on a detected tempo grid. Track-end prediction from a known source would make hands-free mixing possible: Spotify's `/spotify/now` gives `pos_ms`, `dur_ms` and `state`, so HARP Connect + MXR could schedule Auto Mix ahead of the end of a Spotify track.
-- **Up next.** HARP Connect `GET /spotify/queue` returns the queue; show the next track in the Spotify card. **Not possible:** loading Spotify's next track as a separate source on Deck 2. Spotify plays one stream per account/device; the next track arrives inside the same stream. A second deck needs a second source: a local file, or YouTube / SoundCloud in a browser tab or the TV player (live deck).
+- **Up next.** HARP Connect `GET /spotify/queue` returns the queue; the Spotify card shows UP NEXT. **Not possible:** loading Spotify's next track as a separate source on Deck 2. Spotify plays one stream per account/device; the next track arrives inside the same stream. A second deck needs a second source: a local file, or YouTube / SoundCloud in a browser tab or the TV player (live deck).
 - **Next-track detection for live streams** (when a live deck's track changes, update track memory, BPM and the planned transition).
 - **YouTube / SoundCloud as live decks** need a real check on HARP Server (one browser tab per deck, stream naming, MPRIS/player pause).
-- Auto Mix render checks and the remaining suites (AudioTiming, Routing, Waveform, Remote) have not run on Linux.
+- Auto Mix render checks and the remaining suites have not run on Linux.
 
-## Linux leftovers
+## Windows / Linux leftovers
 
 - **Look:** LibraryView / track list, the jog/XY pad area, the top-bar labels and the deck focus ring still use the old flat style (1.5.5 restyled the other controls).
 - **GameSir motion on the real pad:** unverified. Needs the GameSir out of GameSir app mode (XInput/USB mode exposes the vendor HID reports; check `Tools/harp-gamepad/status.json` → `gyro`). Axis signs may need flipping after the first test. `HARP_GAMESIR_GYRO_HB=1` allows the keep-alive report if frames do not stream.
-- **Spotify LIKE button:** shown working in the e2e screenshot; an actual like click has not been tested against the real Spotify account.
+- **Spotify LIKE button:** shown in the e2e screenshot; an actual like click has not been tested against the real Spotify account.
 - **TV right half:** at 960 px wide the console is drawn small; `echo full > ~/.config/HARP-MXR/tv-layout` opens it maximised, or build a narrow layout.
-- **Comfort items:** `harp-mxr --ctl like|status` exists; no desktop installer or autostart; cue output needs a second audio sink.
-- **Test coverage:** Linux platform layer has no own test project; the 1.5.4+ remote pad code is covered by GamepadTests (`GyroChecks`, `RemotePadRoles`), not by a Linux runtime test of the socket beyond the manual probe.
+- **Comfort items:** no desktop installer or autostart; cue output needs a second audio sink.
+- **Test coverage:** the Linux platform layer has no own test project; the remote pad code is covered by GamepadTests, not by a Linux runtime test of the socket beyond the manual probe.

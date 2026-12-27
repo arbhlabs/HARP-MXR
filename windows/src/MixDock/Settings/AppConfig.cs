@@ -12,7 +12,7 @@ public sealed class DeckState
     public int Filter { get; set; } = 50;
     /// <summary>Latched (fine) filter base with full precision; null in 1.0 configs (use Filter).</summary>
     public double? FilterLatch { get; set; }
-    public int Trim { get; set; } = 85;
+    public int Trim { get; set; } = 100;
     public bool Mute { get; set; }
     public string? LastProcessName { get; set; }
 }
@@ -73,7 +73,7 @@ public sealed class AppConfig
     };
     /// <summary>Config schema version. 0/1 = MixDock 1.0 (left stick X = crossfader); 2 = 1.1 pro mapping; 3 = 1.2 performance mode (right stick = FX pad); 4 = 1.3 MIDI pad (banks, chords, quantize, MIDI).</summary>
     public int ConfigVersion { get; set; }
-    public const int CurrentVersion = 8;
+    public const int CurrentVersion = 9;
 
     // ---- 1.3 "MIDI Pad"
     /// <summary>The 4 pad banks (D-pad Up/Right/Down/Left). Defaults: Sample, One-shot, Chord, Drum.</summary>
@@ -392,6 +392,13 @@ public sealed class AppConfig
                 GamepadButtons = DefaultButtons(); ShiftButtons = DefaultShiftButtons();
             }
             Hotkeys.TryAdd("Ctrl+Alt+Shift+Space", "PauseAll");
+        }
+        if (ConfigVersion < 9)
+        {
+            // 2026-12-27 HARP TV: decks start at unity trim (100 %). The old default 85 % cut every stream by 1.4 dB, so opening
+            // HARP//MXR on Spotify was audibly quieter than Spotify straight into the TV equalizer.
+            if (A.Trim == 85) A.Trim = 100;
+            if (B.Trim == 85) B.Trim = 100;
         }
         SetLookAhead(0, LookAhead(0)); SetLookAhead(1, LookAhead(1));
         if (string.IsNullOrWhiteSpace(ShiftButton) && string.IsNullOrWhiteSpace(ShiftChord)) ShiftChord = "LeftShoulder+RightShoulder";

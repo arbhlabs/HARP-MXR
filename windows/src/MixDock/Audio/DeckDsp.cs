@@ -3,7 +3,7 @@ using System.Threading;
 namespace MixDock.Audio;
 
 public sealed record DeckParameters(double LowDb = 0, double MidDb = 0,
-    double HighDb = 0, double Filter = 0, double Trim = 0.85, bool Mute = false,
+    double HighDb = 0, double Filter = 0, double Trim = 1.0, bool Mute = false,
     bool LowKill = false, bool MidKill = false, bool HighKill = false, bool BassCut = false);
 
 /// <summary>
@@ -22,7 +22,7 @@ public sealed class DeckDsp
     private DeckParameters? _configured;
     private double _confAutoLow, _confAutoMid, _confAutoHigh;
     private double _autoLow, _autoMid, _autoHigh, _autoFilter;
-    private double _smoothGain = 0.85;
+    private double _smoothGain = 1.0;
     private volatile float _peak;
     // auto gain state
     private double _agDb, _rmsAcc; private int _rmsN;
